@@ -20,27 +20,73 @@
   </header>
 
   <main class="container main-content">
-    <!-- 第 1 步：專案骨架與範例資料載入測試區 -->
-    <section class="card" aria-labelledby="sampleSectionTitle">
+    <!-- 全域提示訊息 -->
+    <div id="feedbackBanner" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- 旅程管理卡片 -->
+    <section class="card" aria-labelledby="tripSectionTitle">
       <div class="card-header">
         <div>
-          <h2 id="sampleSectionTitle" class="card-title">資料與儲存層狀態</h2>
-          <p class="card-desc">可使用下方按鈕載入「京阪五日賞楓行」範例測試資料，重新整理頁面後資料仍會保留於本機瀏覽器。</p>
+          <h2 id="tripSectionTitle" class="card-title">旅程管理</h2>
+          <p class="card-desc">建立、切換、編輯或刪除旅程，也可一鍵載入「京阪五日賞楓行」範例測試資料。</p>
         </div>
         <div class="btn-group">
-          <button id="loadSampleBtn" type="button" class="btn btn-primary">一鍵載入範例資料</button>
-          <button id="clearDataBtn" type="button" class="btn btn-secondary">清除本機資料</button>
+          <button id="loadSampleBtn" type="button" class="btn btn-secondary">一鍵載入範例資料</button>
+          <button id="clearDataBtn" type="button" class="btn btn-ghost-danger">清除本機資料</button>
         </div>
       </div>
 
-      <div id="feedbackBanner" class="feedback-banner" role="status" aria-live="polite" hidden></div>
-
-      <div id="emptyState" class="empty-state">
-        <p class="empty-title">目前尚未有任何旅程資料</p>
-        <p class="empty-desc">點擊右上角「一鍵載入範例資料」，即可匯入 4 位成員與 5 筆日圓支出進行驗證。</p>
+      <!-- 旅程切換列 -->
+      <div class="trip-toolbar">
+        <div class="field-inline">
+          <label for="tripSelect" class="field-label">目前旅程</label>
+          <select id="tripSelect" class="input-control">
+            <option value="">尚未建立旅程</option>
+          </select>
+        </div>
+        <div class="btn-group">
+          <button id="newTripBtn" type="button" class="btn btn-primary">＋ 新增旅程</button>
+          <button id="editTripBtn" type="button" class="btn btn-secondary" disabled>編輯旅程</button>
+          <button id="deleteTripBtn" type="button" class="btn btn-danger-outline" disabled>刪除旅程</button>
+        </div>
       </div>
 
-      <div id="tripPreview" class="trip-preview" hidden>
+      <!-- 新增／編輯旅程表單 -->
+      <form id="tripForm" class="sub-panel" hidden novalidate>
+        <h3 id="tripFormTitle" class="sub-panel-title">新增旅程</h3>
+        <div class="form-grid form-grid-trip">
+          <div class="field">
+            <label for="tripNameInput" class="field-label">旅程名稱 <span class="required">*</span></label>
+            <input id="tripNameInput" type="text" class="input-control" placeholder="例如：東京五日自由行" maxlength="60" required />
+          </div>
+          <div class="field">
+            <label for="tripStartInput" class="field-label">開始日期 <span class="required">*</span></label>
+            <input id="tripStartInput" type="date" class="input-control" required />
+          </div>
+          <div class="field">
+            <label for="tripEndInput" class="field-label">結束日期 <span class="required">*</span></label>
+            <input id="tripEndInput" type="date" class="input-control" required />
+          </div>
+          <div class="field">
+            <label for="tripCurrencySelect" class="field-label">主要幣別 <span class="required">*</span></label>
+            <select id="tripCurrencySelect" class="input-control" required></select>
+          </div>
+        </div>
+        <p id="tripFormError" class="form-error" hidden></p>
+        <div class="btn-group form-actions">
+          <button type="submit" class="btn btn-primary">儲存旅程</button>
+          <button id="cancelTripFormBtn" type="button" class="btn btn-secondary">取消</button>
+        </div>
+      </form>
+
+      <!-- 空狀態 -->
+      <div id="emptyState" class="empty-state">
+        <p class="empty-title">目前尚未有任何旅程資料</p>
+        <p class="empty-desc">請點擊「＋ 新增旅程」建立新旅程，或點擊「一鍵載入範例資料」快速體驗。</p>
+      </div>
+
+      <!-- 目前旅程摘要 -->
+      <div id="tripSummary" class="trip-summary" hidden>
         <div class="summary-grid">
           <div class="summary-item">
             <span class="summary-label">旅程名稱</span>
@@ -59,40 +105,90 @@
             <strong id="previewTripCounts" class="summary-value">—</strong>
           </div>
         </div>
+        <p id="lastUpdatedText" class="meta-text"></p>
+      </div>
+    </section>
 
-        <div class="preview-block">
-          <h3 class="block-title">成員清單</h3>
-          <div id="previewMembers" class="chip-list"></div>
+    <!-- 成員管理卡片 -->
+    <section id="memberSection" class="card" aria-labelledby="memberSectionTitle" hidden>
+      <div class="card-header">
+        <div>
+          <h2 id="memberSectionTitle" class="card-title">成員管理</h2>
+          <p class="card-desc">管理目前旅程的成員名單與選填綁定 Email。已有支出關聯的成員無法直接刪除，以確保帳務正確。</p>
         </div>
+      </div>
 
-        <div class="preview-block">
-          <h3 class="block-title">支出明細預覽</h3>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>日期</th>
-                  <th>項目</th>
-                  <th>付款人</th>
-                  <th class="text-right">金額</th>
-                  <th>分攤對象</th>
-                </tr>
-              </thead>
-              <tbody id="previewExpensesBody"></tbody>
-            </table>
+      <form id="memberForm" class="sub-panel member-form" novalidate>
+        <h3 id="memberFormTitle" class="sub-panel-title">新增成員</h3>
+        <div class="form-grid form-grid-member">
+          <div class="field">
+            <label for="memberNameInput" class="field-label">成員姓名 <span class="required">*</span></label>
+            <input id="memberNameInput" type="text" class="input-control" placeholder="例如：小明" maxlength="30" required />
+          </div>
+          <div class="field">
+            <label for="memberEmailInput" class="field-label">綁定 Email（選填）</label>
+            <input id="memberEmailInput" type="email" class="input-control" placeholder="name@example.com" maxlength="100" />
+          </div>
+          <div class="btn-group member-form-actions">
+            <button id="memberSubmitBtn" type="submit" class="btn btn-primary">新增成員</button>
+            <button id="cancelMemberEditBtn" type="button" class="btn btn-secondary" hidden>取消編輯</button>
           </div>
         </div>
+        <p id="memberFormError" class="form-error" hidden></p>
+      </form>
 
-        <p id="lastUpdatedText" class="meta-text"></p>
+      <div id="memberEmptyState" class="empty-state compact-empty" hidden>
+        <p class="empty-title">此旅程目前還沒有成員</p>
+        <p class="empty-desc">請使用上方表單新增同行夥伴。</p>
+      </div>
+
+      <div id="memberListWrap" class="table-wrap" hidden>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>成員姓名</th>
+              <th>綁定 Email</th>
+              <th class="text-right">關聯支出</th>
+              <th class="text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="memberTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 支出明細唯讀預覽（將於第 3 步擴充記帳 CRUD 與海外回饋試算） -->
+    <section id="expensePreviewSection" class="card" aria-labelledby="expensePreviewTitle" hidden>
+      <div class="card-header">
+        <div>
+          <h2 id="expensePreviewTitle" class="card-title">支出明細預覽（唯讀）</h2>
+          <p class="card-desc">目前已儲存於本旅程的支出紀錄。新增、編輯、刪除支出與信用卡回饋試算將於第 3 步實作。</p>
+        </div>
+      </div>
+
+      <div id="expenseEmptyState" class="empty-state compact-empty" hidden>
+        <p class="empty-title">此旅程目前尚無支出紀錄</p>
+        <p class="empty-desc">可於第 3 步完成記帳功能後新增支出。</p>
+      </div>
+
+      <div id="expenseTableWrap" class="table-wrap" hidden>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>項目</th>
+              <th>付款人</th>
+              <th class="text-right">金額</th>
+              <th>分攤對象</th>
+            </tr>
+          </thead>
+          <tbody id="previewExpensesBody"></tbody>
+        </table>
       </div>
     </section>
 
     <!-- 後續步驟骨架預留區 -->
     <section class="placeholder-grid" aria-label="後續開發模組">
-      <article class="card card-muted">
-        <h2 class="card-title">旅程與成員管理</h2>
-        <p class="card-desc">將於第 2 步實作建立／切換旅程與成員新增、編輯、刪除（含 Email 綁定）。</p>
-      </article>
       <article class="card card-muted">
         <h2 class="card-title">支出記帳與海外回饋試算</h2>
         <p class="card-desc">將於第 3 步實作多幣別記帳 CRUD、手動匯率換算與信用卡海外手續費／回饋試算。</p>

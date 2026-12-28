@@ -17,6 +17,24 @@
   var SAMPLE_TRIP_ID = 'trip-kyoto-osaka-2026';
 
   /**
+   * 產生簡易且唯一的識別碼
+   */
+  function generateId(prefix) {
+    var safePrefix = prefix || 'item';
+    var randomPart = Math.random().toString(36).slice(2, 8);
+    return safePrefix + '-' + Date.now().toString(36) + '-' + randomPart;
+  }
+
+  /**
+   * 取得支援幣別清單陣列，供下拉選單渲染使用
+   */
+  function getCurrencyList() {
+    return Object.keys(CURRENCIES).map(function (code) {
+      return CURRENCIES[code];
+    });
+  }
+
+  /**
    * 取得幣別資訊，找不到時退回日圓設定
    */
   function getCurrencyMeta(code) {
@@ -153,6 +171,8 @@
   app.data = {
     CURRENCIES: CURRENCIES,
     SAMPLE_TRIP_ID: SAMPLE_TRIP_ID,
+    generateId: generateId,
+    getCurrencyList: getCurrencyList,
     getCurrencyMeta: getCurrencyMeta,
     formatMoney: formatMoney,
     createDefaultState: createDefaultState,
