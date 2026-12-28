@@ -730,6 +730,146 @@ body {
   text-align: right;
 }
 
+/* 分帳結算與最簡轉帳建議 */
+.settlement-content {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.settlement-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settlement-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settlement-block .table-wrap {
+  margin-top: 0;
+}
+
+.net-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.net-amount.is-positive {
+  color: var(--success);
+}
+
+.net-amount.is-negative {
+  color: var(--danger);
+}
+
+.net-amount.is-zero {
+  color: var(--text-muted);
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-pill.is-receive {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+
+.status-pill.is-pay {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+.status-pill.is-settled {
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.transfer-panel {
+  margin-top: 0;
+  background-color: #f8fbff;
+  border-color: #dbeafe;
+}
+
+.transfer-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.transfer-list {
+  display: grid;
+  gap: 10px;
+}
+
+.transfer-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: var(--surface);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm);
+}
+
+.transfer-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+}
+
+.transfer-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.transfer-arrow {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.transfer-amount {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.settled-text {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background-color: var(--success-soft);
+  color: var(--success);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
 /* 後續步驟卡片網格 */
 .placeholder-grid {
   display: grid;
@@ -739,6 +879,10 @@ body {
 
 .placeholder-grid-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.placeholder-grid-1 {
+  grid-template-columns: 1fr;
 }
 
 /* 頁尾 */
@@ -795,7 +939,8 @@ body {
   .form-grid-member,
   .form-grid-card-settings,
   .form-grid-expense,
-  .card-reward-grid {
+  .card-reward-grid,
+  .settlement-kpi-grid {
     grid-template-columns: 1fr;
   }
 

@@ -139,10 +139,146 @@
     };
   }
 
+  /**
+   * 產出最簡轉帳建議（貪婪演算法：最大應付配對最大應收）
+   * 回傳 [{ fromId, fromName, toId, toName, amount }]
+   */
+  function calculateMinimalTransfers(memberSummaries) {
+    var list = Array.isArray(memberSummaries) ? memberSummaries : [];
+    var creditors = [];
+    var debtors = [];
+
+    list.forEach(function (item) {
+      if (item.net > 0) {
+        creditors.push({ id: item.memberId, name: item.name, amount: item.net });
+      } else if (item.net < 0) {
+        debtors.push({ id: item.memberId, name: item.name, amount: Math.abs(item.net) });
+      }
+    });
+
+    creditors.sort(function (a, b) {
+      return b.amount - a.amount;
+    });
+    debtors.sort(function (a, b) {
+      return b.amount - a.amount;
+    });
+
+    var transfers = [];
+    var ci = 0;
+    var di = 0;
+
+    while (di < debtors.length && ci < creditors.length) {
+      var debtor = debtors[di];
+      var creditor = creditors[ci];
+      var payAmount = Math.min(debtor.amount, creditor.amount);
+
+      if (payAmount > 0) {
+        transfers.push({
+          fromId: debtor.id,
+          fromName: debtor.name,
+          toId: creditor.id,
+          toName: creditor.name,
+          amount: payAmount
+        });
+      }
+
+      debtor.amount -= payAmount;
+      creditor.amount -= payAmount;
+
+      if (debtor.amount === 0) {
+        di += 1;
+      }
+      if (creditor.amount === 0) {
+        ci += 1;
+      }
+    }
+
+    return transfers;
+  }
+
+  /**
+   * 彙整整趟旅程的分帳結算結果（統一換算為旅程主要幣別的整數，不含刷卡手續費與現金回饋）
+   */
+  function calculateTripSettlement(trip) {
+    var baseCurrency = (trip && trip.baseCurrency) || 'JPY';
+    var members = trip && Array.isArray(trip.members) ? trip.members : [];
+    var expenses = trip && Array.isArray(trip.expenses) ? trip.expenses : [];
+
+    var summaryMap = {};
+    var memberSummaries = members.map(function (member) {
+      var record = {
+        memberId: member.id,
+        name: member.name,
+        paid: 0,
+        owed: 0,
+        net: 0
+      };
+      summaryMap[member.id] = record;
+      return record;
+    });
+
+    var totalExpenses = 0;
+
+    expenses.forEach(function (expense) {
+      var rawBase = convertToBaseCurrency(
+        expense.amount,
+        expense.currency,
+        baseCurrency,
+        expense.exchangeRate
+      );
+      var baseAmountInt = Math.round(rawBase);
+      if (!Number.isFinite(baseAmountInt) || baseAmountInt <= 0) {
+        return;
+      }
+
+      var validParticipantIds = (Array.isArray(expense.participantIds) ? expense.participantIds : [])
+        .filter(function (id) { return Boolean(summaryMap[id]); });
+
+      // 若找不到有效付款人或分攤對象，略過該筆避免破壞平衡
+      if (!summaryMap[expense.payerId] || validParticipantIds.length === 0) {
+        return;
+      }
+
+      totalExpenses += baseAmountInt;
+      summaryMap[expense.payerId].paid += baseAmountInt;
+
+      var split = calculateExpenseSplit(baseAmountInt, validParticipantIds, expense.payerId);
+      validParticipantIds.forEach(function (id) {
+        summaryMap[id].owed += split.shares[id] || 0;
+      });
+    });
+
+    var totalPaid = 0;
+    var totalOwed = 0;
+    var netSum = 0;
+
+    memberSummaries.forEach(function (item) {
+      item.net = item.paid - item.owed;
+      totalPaid += item.paid;
+      totalOwed += item.owed;
+      netSum += item.net;
+    });
+
+    var transfers = calculateMinimalTransfers(memberSummaries);
+
+    return {
+      baseCurrency: baseCurrency,
+      totalExpenses: totalExpenses,
+      totalPaid: totalPaid,
+      totalOwed: totalOwed,
+      netSum: netSum,
+      isBalanced: netSum === 0,
+      members: memberSummaries,
+      transfers: transfers
+    };
+  }
+
   app.calc = {
     roundByCurrency: roundByCurrency,
     convertToBaseCurrency: convertToBaseCurrency,
     calculateExpenseSplit: calculateExpenseSplit,
-    calculateCardReward: calculateCardReward
+    calculateCardReward: calculateCardReward,
+    calculateMinimalTransfers: calculateMinimalTransfers,
+    calculateTripSettlement: calculateTripSettlement
   };
 })(window);

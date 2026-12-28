@@ -308,12 +308,73 @@
       </div>
     </section>
 
+    <!-- 分帳結算與最簡轉帳建議卡片（第 4 步） -->
+    <section id="settlementSection" class="card" aria-labelledby="settlementSectionTitle" hidden>
+      <div class="card-header">
+        <div>
+          <h2 id="settlementSectionTitle" class="card-title">分帳結算與轉帳建議</h2>
+          <p class="card-desc">自動彙整每位成員的總代墊、總應付與淨額，並以最簡轉帳筆數讓所有人結清歸零（以主要幣別原始金額計算）。</p>
+        </div>
+        <span id="settlementBalanceBadge" class="status-badge is-ok">淨額總和：¥0（已平衡）</span>
+      </div>
+
+      <div id="settlementEmptyState" class="empty-state compact-empty" hidden>
+        <p class="empty-title">目前尚無可結算的支出資料</p>
+        <p class="empty-desc">新增成員與支出紀錄後，這裡會自動計算結算明細與最簡轉帳建議。</p>
+      </div>
+
+      <div id="settlementContent" class="settlement-content" hidden>
+        <div class="settlement-kpi-grid">
+          <div class="summary-item">
+            <span class="summary-label">旅程總支出</span>
+            <strong id="settlementTotalExpense" class="summary-value">¥0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">總代墊／總應付檢核</span>
+            <strong id="settlementCheckTotals" class="summary-value">¥0／¥0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">建議轉帳筆數</span>
+            <strong id="settlementTransferCount" class="summary-value">0 筆</strong>
+          </div>
+        </div>
+
+        <div class="settlement-block">
+          <h3 class="sub-panel-title no-margin">成員結算明細</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>成員姓名</th>
+                  <th class="text-right">總代墊金額</th>
+                  <th class="text-right">總應付金額</th>
+                  <th class="text-right">淨額（多付／少付）</th>
+                  <th class="text-right">狀態</th>
+                </tr>
+              </thead>
+              <tbody id="settlementTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sub-panel transfer-panel">
+          <div class="transfer-panel-header">
+            <div>
+              <h3 class="sub-panel-title no-margin">最簡轉帳建議</h3>
+              <p class="field-hint">依照下列清單轉帳後，每位成員淨額將全數歸零。</p>
+            </div>
+            <button id="copySettlementBtn" type="button" class="btn btn-secondary btn-sm">複製結算文字</button>
+          </div>
+          <div id="transferList" class="transfer-list"></div>
+          <p id="settlementSettledText" class="settled-text" hidden>所有成員帳務已平衡，不需要額外轉帳。</p>
+        </div>
+
+        <p class="preview-subtext">※ 本結算使用各筆支出換算為主要幣別後的原始金額計算（不含刷卡手續費與現金回饋）；除不盡差額已由付款人吸收。</p>
+      </div>
+    </section>
+
     <!-- 後續步驟骨架預留區 -->
-    <section class="placeholder-grid placeholder-grid-2" aria-label="後續開發模組">
-      <article class="card card-muted">
-        <h2 class="card-title">分帳結算與轉帳建議</h2>
-        <p class="card-desc">將於第 4 步實作總代墊、總應付、淨額彙整（四捨五入並由付款人補差額）與最簡轉帳建議。</p>
-      </article>
+    <section class="placeholder-grid placeholder-grid-1" aria-label="後續開發模組">
       <article class="card card-muted">
         <h2 class="card-title">登入狀態管理</h2>
         <p class="card-desc">將於第 5 步實作模擬 Google 登入／登出與授權檢核。</p>

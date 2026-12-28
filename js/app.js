@@ -1,4 +1,4 @@
-/* 旅遊分帳系統：第 2～3 步（旅程與成員管理、支出記帳 CRUD、多幣別匯率與信用卡海外回饋試算） */
+/* 旅遊分帳系統：第 2～4 步（旅程與成員管理、支出記帳 CRUD、多幣別與回饋試算、分帳結算與最簡轉帳建議） */
 (function (global) {
   'use strict';
 
@@ -89,6 +89,19 @@
     elements.expenseEmptyState = document.getElementById('expenseEmptyState');
     elements.expenseTableWrap = document.getElementById('expenseTableWrap');
     elements.expenseTableBody = document.getElementById('expenseTableBody');
+
+    // 分帳結算與最簡轉帳建議
+    elements.settlementSection = document.getElementById('settlementSection');
+    elements.settlementBalanceBadge = document.getElementById('settlementBalanceBadge');
+    elements.settlementEmptyState = document.getElementById('settlementEmptyState');
+    elements.settlementContent = document.getElementById('settlementContent');
+    elements.settlementTotalExpense = document.getElementById('settlementTotalExpense');
+    elements.settlementCheckTotals = document.getElementById('settlementCheckTotals');
+    elements.settlementTransferCount = document.getElementById('settlementTransferCount');
+    elements.settlementTableBody = document.getElementById('settlementTableBody');
+    elements.copySettlementBtn = document.getElementById('copySettlementBtn');
+    elements.transferList = document.getElementById('transferList');
+    elements.settlementSettledText = document.getElementById('settlementSettledText');
   }
 
   function showFeedback(message, type) {
@@ -682,12 +695,211 @@
     });
   }
 
+  function formatSignedMoney(amount, currencyCode) {
+    if (amount > 0) {
+      return '+' + app.data.formatMoney(amount, currencyCode);
+    }
+    return app.data.formatMoney(amount, currencyCode);
+  }
+
+  function renderSettlement(trip) {
+    if (!trip) {
+      elements.settlementSection.hidden = true;
+      return;
+    }
+
+    elements.settlementSection.hidden = false;
+    var settlement = app.calc.calculateTripSettlement(trip);
+    var currency = settlement.baseCurrency;
+
+    elements.settlementBalanceBadge.textContent =
+      '淨額總和：' + formatSignedMoney(settlement.netSum, currency) +
+      (settlement.isBalanced ? '（已平衡）' : '（未平衡，請檢查資料）');
+    elements.settlementBalanceBadge.className =
+      'status-badge ' + (settlement.isBalanced ? 'is-ok' : 'is-warn');
+
+    if (settlement.members.length === 0 || settlement.totalExpenses === 0) {
+      elements.settlementEmptyState.hidden = false;
+      elements.settlementContent.hidden = true;
+      return;
+    }
+
+    elements.settlementEmptyState.hidden = true;
+    elements.settlementContent.hidden = false;
+
+    elements.settlementTotalExpense.textContent = app.data.formatMoney(settlement.totalExpenses, currency);
+    elements.settlementCheckTotals.textContent =
+      app.data.formatMoney(settlement.totalPaid, currency) +
+      '／' +
+      app.data.formatMoney(settlement.totalOwed, currency);
+    elements.settlementTransferCount.textContent =
+      settlement.transfers.length > 0 ? settlement.transfers.length + ' 筆' : '已結清';
+
+    // 繪製成員結算明細表
+    elements.settlementTableBody.textContent = '';
+    settlement.members.forEach(function (member) {
+      var tr = document.createElement('tr');
+
+      var tdName = document.createElement('td');
+      var nameStrong = document.createElement('strong');
+      nameStrong.textContent = member.name;
+      tdName.appendChild(nameStrong);
+
+      var tdPaid = document.createElement('td');
+      tdPaid.className = 'text-right';
+      tdPaid.textContent = app.data.formatMoney(member.paid, currency);
+
+      var tdOwed = document.createElement('td');
+      tdOwed.className = 'text-right';
+      tdOwed.textContent = app.data.formatMoney(member.owed, currency);
+
+      var tdNet = document.createElement('td');
+      tdNet.className = 'text-right';
+      var netSpan = document.createElement('span');
+      netSpan.className =
+        'net-amount ' +
+        (member.net > 0 ? 'is-positive' : (member.net < 0 ? 'is-negative' : 'is-zero'));
+      netSpan.textContent = formatSignedMoney(member.net, currency);
+      tdNet.appendChild(netSpan);
+
+      var tdStatus = document.createElement('td');
+      tdStatus.className = 'text-right';
+      var pill = document.createElement('span');
+      if (member.net > 0) {
+        pill.className = 'status-pill is-receive';
+        pill.textContent = '應收';
+      } else if (member.net < 0) {
+        pill.className = 'status-pill is-pay';
+        pill.textContent = '應付';
+      } else {
+        pill.className = 'status-pill is-settled';
+        pill.textContent = '已結清';
+      }
+      tdStatus.appendChild(pill);
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdPaid);
+      tr.appendChild(tdOwed);
+      tr.appendChild(tdNet);
+      tr.appendChild(tdStatus);
+      elements.settlementTableBody.appendChild(tr);
+    });
+
+    // 繪製最簡轉帳建議
+    elements.transferList.textContent = '';
+    if (settlement.transfers.length === 0) {
+      elements.settlementSettledText.hidden = false;
+      elements.copySettlementBtn.disabled = false;
+    } else {
+      elements.settlementSettledText.hidden = true;
+      elements.copySettlementBtn.disabled = false;
+      settlement.transfers.forEach(function (tx, index) {
+        var row = document.createElement('div');
+        row.className = 'transfer-item';
+
+        var route = document.createElement('div');
+        route.className = 'transfer-route';
+
+        var idxBadge = document.createElement('span');
+        idxBadge.className = 'transfer-index';
+        idxBadge.textContent = String(index + 1);
+
+        var fromStrong = document.createElement('strong');
+        fromStrong.textContent = tx.fromName;
+
+        var arrow = document.createElement('span');
+        arrow.className = 'transfer-arrow';
+        arrow.textContent = '轉給 →';
+
+        var toStrong = document.createElement('strong');
+        toStrong.textContent = tx.toName;
+
+        route.appendChild(idxBadge);
+        route.appendChild(fromStrong);
+        route.appendChild(arrow);
+        route.appendChild(toStrong);
+
+        var amountSpan = document.createElement('span');
+        amountSpan.className = 'transfer-amount';
+        amountSpan.textContent = app.data.formatMoney(tx.amount, currency);
+
+        row.appendChild(route);
+        row.appendChild(amountSpan);
+        elements.transferList.appendChild(row);
+      });
+    }
+  }
+
+  function buildSettlementShareText(trip) {
+    var settlement = app.calc.calculateTripSettlement(trip);
+    var currency = settlement.baseCurrency;
+    var lines = [];
+    lines.push('【' + trip.name + '】分帳結算');
+    lines.push('總支出：' + app.data.formatMoney(settlement.totalExpenses, currency) + '（主要幣別：' + currency + '）');
+    lines.push('');
+    lines.push('各成員淨額：');
+    settlement.members.forEach(function (m) {
+      var label = m.net > 0 ? '應收' : (m.net < 0 ? '應付' : '已結清');
+      lines.push(
+        '- ' + m.name + '：代墊 ' + app.data.formatMoney(m.paid, currency) +
+        '／應付 ' + app.data.formatMoney(m.owed, currency) +
+        '／淨額 ' + formatSignedMoney(m.net, currency) + '（' + label + '）'
+      );
+    });
+    lines.push('');
+    lines.push('最簡轉帳建議：');
+    if (settlement.transfers.length === 0) {
+      lines.push('所有成員已結清，無需轉帳。');
+    } else {
+      settlement.transfers.forEach(function (tx, i) {
+        lines.push((i + 1) + '. ' + tx.fromName + ' → ' + tx.toName + '：' + app.data.formatMoney(tx.amount, currency));
+      });
+    }
+    return lines.join('\n');
+  }
+
+  function handleCopySettlement() {
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
+      return;
+    }
+    var text = buildSettlementShareText(activeTrip);
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        showFeedback('已複製結算文字，可直接貼上分享。', 'success');
+      }).catch(function () {
+        fallbackCopyText(text);
+      });
+    } else {
+      fallbackCopyText(text);
+    }
+  }
+
+  function fallbackCopyText(text) {
+    var textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', 'readonly');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      showFeedback('已複製結算文字，可直接貼上分享。', 'success');
+    } catch (err) {
+      showFeedback('目前瀏覽器不支援自動複製，請手動選取結算內容。', 'error');
+    }
+    document.body.removeChild(textarea);
+  }
+
   function renderAll() {
     var activeTrip = app.storage.getActiveTrip(state);
     renderTripSelector(activeTrip);
     renderTripSummary(activeTrip);
     renderMembers(activeTrip);
     renderExpenses(activeTrip);
+    renderSettlement(activeTrip);
   }
 
   /* ==================== 旅程表單操作 ==================== */
@@ -1279,6 +1491,9 @@
       syncParticipantChipStyles();
       updateExpenseLivePreview();
     });
+
+    // 分帳結算
+    elements.copySettlementBtn.addEventListener('click', handleCopySettlement);
   }
 
   function init() {
