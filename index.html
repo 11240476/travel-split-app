@@ -157,42 +157,159 @@
       </div>
     </section>
 
-    <!-- 支出明細唯讀預覽（將於第 3 步擴充記帳 CRUD 與海外回饋試算） -->
-    <section id="expensePreviewSection" class="card" aria-labelledby="expensePreviewTitle" hidden>
+    <!-- 支出記帳與信用卡海外回饋試算卡片（第 3 步） -->
+    <section id="expenseSection" class="card" aria-labelledby="expenseSectionTitle" hidden>
       <div class="card-header">
         <div>
-          <h2 id="expensePreviewTitle" class="card-title">支出明細預覽（唯讀）</h2>
-          <p class="card-desc">目前已儲存於本旅程的支出紀錄。新增、編輯、刪除支出與信用卡回饋試算將於第 3 步實作。</p>
+          <h2 id="expenseSectionTitle" class="card-title">支出記帳與海外回饋試算</h2>
+          <p class="card-desc">支援多幣別手動匯率換算與自訂分攤對象；刷卡海外手續費與現金回饋僅作參考試算，結算仍以原始金額計算。</p>
+        </div>
+        <div id="expenseTotalBadge" class="total-pill">總支出：¥0</div>
+      </div>
+
+      <!-- 信用卡海外回饋設定（單一組費率） -->
+      <div class="sub-panel card-settings-panel">
+        <div class="sub-panel-header">
+          <div>
+            <h3 class="sub-panel-title no-margin">信用卡海外回饋設定</h3>
+            <p class="field-hint">修改後會自動儲存並套用於即時試算與後續新增的刷卡支出。</p>
+          </div>
+        </div>
+        <div class="form-grid form-grid-card-settings">
+          <div class="field">
+            <label for="cardFeeRateInput" class="field-label">海外刷卡手續費率（%）</label>
+            <input id="cardFeeRateInput" type="number" class="input-control" min="0" max="20" step="0.01" value="1.5" />
+          </div>
+          <div class="field">
+            <label for="cardCashbackRateInput" class="field-label">信用卡現金回饋率（%）</label>
+            <input id="cardCashbackRateInput" type="number" class="input-control" min="0" max="30" step="0.01" value="3" />
+          </div>
+          <div class="field net-rate-box">
+            <span class="field-label">預估淨回饋率</span>
+            <strong id="cardNetRateText" class="net-rate-value">+1.50%</strong>
+          </div>
         </div>
       </div>
 
+      <!-- 尚未建立成員的提示 -->
+      <div id="expenseNoMemberNotice" class="empty-state compact-empty" hidden>
+        <p class="empty-title">請先新增至少 1 位成員後再開始記帳</p>
+        <p class="empty-desc">記帳需要指定付款人與分攤對象，請先在上方「成員管理」新增同行夥伴。</p>
+      </div>
+
+      <!-- 新增／編輯支出表單 -->
+      <form id="expenseForm" class="sub-panel expense-form" hidden novalidate>
+        <h3 id="expenseFormTitle" class="sub-panel-title">記一筆支出</h3>
+
+        <div class="form-grid form-grid-expense">
+          <div class="field">
+            <label for="expenseDateInput" class="field-label">日期 <span class="required">*</span></label>
+            <input id="expenseDateInput" type="date" class="input-control" required />
+          </div>
+          <div class="field field-span-2">
+            <label for="expenseTitleInput" class="field-label">項目名稱 <span class="required">*</span></label>
+            <input id="expenseTitleInput" type="text" class="input-control" placeholder="例如：拉麵晚餐、地鐵一日券" maxlength="60" required />
+          </div>
+          <div class="field">
+            <label for="expensePayerSelect" class="field-label">付款人 <span class="required">*</span></label>
+            <select id="expensePayerSelect" class="input-control" required></select>
+          </div>
+          <div class="field">
+            <label for="expenseAmountInput" class="field-label">金額 <span class="required">*</span></label>
+            <input id="expenseAmountInput" type="number" class="input-control" placeholder="例如：8800" min="0.01" step="any" required />
+          </div>
+          <div class="field">
+            <label for="expenseCurrencySelect" class="field-label">幣別 <span class="required">*</span></label>
+            <select id="expenseCurrencySelect" class="input-control" required></select>
+          </div>
+        </div>
+
+        <!-- 不同幣別時顯示的手動匯率欄位 -->
+        <div id="exchangeRateRow" class="exchange-rate-row" hidden>
+          <div class="field exchange-rate-field">
+            <label for="expenseRateInput" class="field-label">
+              手動匯率（1 <span id="rateFromCode">USD</span> = ? <span id="rateToCode">JPY</span>）<span class="required">*</span>
+            </label>
+            <input id="expenseRateInput" type="number" class="input-control" placeholder="例如：150" min="0.0001" step="any" />
+          </div>
+          <p id="convertedPreviewText" class="rate-preview-text">換算主要幣別：—</p>
+        </div>
+
+        <!-- 分攤對象多選 -->
+        <div class="participants-block">
+          <div class="participants-header">
+            <span class="field-label">分攤對象（可複選）<span class="required">*</span></span>
+            <div class="btn-group">
+              <button id="selectAllParticipantsBtn" type="button" class="btn btn-secondary btn-sm">全選</button>
+              <button id="clearParticipantsBtn" type="button" class="btn btn-secondary btn-sm">全不選</button>
+            </div>
+          </div>
+          <div id="expenseParticipantsList" class="checkbox-grid"></div>
+        </div>
+
+        <!-- 刷卡支付選項 -->
+        <label class="switch-row">
+          <input id="expenseCardCheckbox" type="checkbox" />
+          <span>使用海外信用卡支付（依上方設定試算手續費與現金回饋，不影響分帳金額）</span>
+        </label>
+
+        <!-- 即時分攤與回饋試算預覽 -->
+        <div id="expenseLivePreview" class="live-preview">
+          <div class="preview-line">
+            <span class="preview-label">即時分攤試算</span>
+            <strong id="liveSplitText" class="preview-value">請輸入金額並選擇分攤對象</strong>
+          </div>
+          <p id="liveSplitDetailText" class="preview-subtext" hidden></p>
+
+          <div id="liveCardPreview" class="card-reward-grid" hidden>
+            <div class="reward-item">
+              <span class="reward-label">海外手續費</span>
+              <strong id="liveFeeText" class="reward-value is-fee">+¥0</strong>
+            </div>
+            <div class="reward-item">
+              <span class="reward-label">預期現金回饋</span>
+              <strong id="liveCashbackText" class="reward-value is-cashback">-¥0</strong>
+            </div>
+            <div class="reward-item">
+              <span class="reward-label">實際淨支出</span>
+              <strong id="liveNetText" class="reward-value is-net">¥0</strong>
+            </div>
+          </div>
+          <p id="liveCardNote" class="preview-subtext" hidden>※ 海外手續費與現金回饋僅供試算參考，分帳結算仍使用原始金額。</p>
+        </div>
+
+        <p id="expenseFormError" class="form-error" hidden></p>
+        <div class="btn-group form-actions">
+          <button id="expenseSubmitBtn" type="submit" class="btn btn-primary">新增支出</button>
+          <button id="cancelExpenseEditBtn" type="button" class="btn btn-secondary" hidden>取消編輯</button>
+        </div>
+      </form>
+
+      <!-- 支出清單 -->
       <div id="expenseEmptyState" class="empty-state compact-empty" hidden>
         <p class="empty-title">此旅程目前尚無支出紀錄</p>
-        <p class="empty-desc">可於第 3 步完成記帳功能後新增支出。</p>
+        <p class="empty-desc">請使用上方表單新增第一筆支出。</p>
       </div>
 
       <div id="expenseTableWrap" class="table-wrap" hidden>
-        <table class="data-table">
+        <table class="data-table expense-table">
           <thead>
             <tr>
               <th>日期</th>
               <th>項目</th>
               <th>付款人</th>
               <th class="text-right">金額</th>
-              <th>分攤對象</th>
+              <th>分攤對象／人均</th>
+              <th class="text-right">操作</th>
             </tr>
           </thead>
-          <tbody id="previewExpensesBody"></tbody>
+          <tbody id="expenseTableBody"></tbody>
         </table>
       </div>
     </section>
 
     <!-- 後續步驟骨架預留區 -->
-    <section class="placeholder-grid" aria-label="後續開發模組">
-      <article class="card card-muted">
-        <h2 class="card-title">支出記帳與海外回饋試算</h2>
-        <p class="card-desc">將於第 3 步實作多幣別記帳 CRUD、手動匯率換算與信用卡海外手續費／回饋試算。</p>
-      </article>
+    <section class="placeholder-grid placeholder-grid-2" aria-label="後續開發模組">
       <article class="card card-muted">
         <h2 class="card-title">分帳結算與轉帳建議</h2>
         <p class="card-desc">將於第 4 步實作總代墊、總應付、淨額彙整（四捨五入並由付款人補差額）與最簡轉帳建議。</p>
@@ -212,6 +329,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/calc.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

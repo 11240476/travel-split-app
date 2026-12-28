@@ -1,4 +1,4 @@
-/* 旅遊分帳系統：第 2 步（旅程建立／切換與成員 CRUD 管理） */
+/* 旅遊分帳系統：第 2～3 步（旅程與成員管理、支出記帳 CRUD、多幣別匯率與信用卡海外回饋試算） */
 (function (global) {
   'use strict';
 
@@ -6,6 +6,7 @@
   var state = null;
   var editingTripId = null;
   var editingMemberId = null;
+  var editingExpenseId = null;
   var elements = {};
 
   function cacheElements() {
@@ -52,11 +53,42 @@
     elements.memberListWrap = document.getElementById('memberListWrap');
     elements.memberTableBody = document.getElementById('memberTableBody');
 
-    // 支出唯讀預覽
-    elements.expensePreviewSection = document.getElementById('expensePreviewSection');
+    // 支出記帳與信用卡回饋設定
+    elements.expenseSection = document.getElementById('expenseSection');
+    elements.expenseTotalBadge = document.getElementById('expenseTotalBadge');
+    elements.cardFeeRateInput = document.getElementById('cardFeeRateInput');
+    elements.cardCashbackRateInput = document.getElementById('cardCashbackRateInput');
+    elements.cardNetRateText = document.getElementById('cardNetRateText');
+    elements.expenseNoMemberNotice = document.getElementById('expenseNoMemberNotice');
+    elements.expenseForm = document.getElementById('expenseForm');
+    elements.expenseFormTitle = document.getElementById('expenseFormTitle');
+    elements.expenseDateInput = document.getElementById('expenseDateInput');
+    elements.expenseTitleInput = document.getElementById('expenseTitleInput');
+    elements.expensePayerSelect = document.getElementById('expensePayerSelect');
+    elements.expenseAmountInput = document.getElementById('expenseAmountInput');
+    elements.expenseCurrencySelect = document.getElementById('expenseCurrencySelect');
+    elements.exchangeRateRow = document.getElementById('exchangeRateRow');
+    elements.rateFromCode = document.getElementById('rateFromCode');
+    elements.rateToCode = document.getElementById('rateToCode');
+    elements.expenseRateInput = document.getElementById('expenseRateInput');
+    elements.convertedPreviewText = document.getElementById('convertedPreviewText');
+    elements.selectAllParticipantsBtn = document.getElementById('selectAllParticipantsBtn');
+    elements.clearParticipantsBtn = document.getElementById('clearParticipantsBtn');
+    elements.expenseParticipantsList = document.getElementById('expenseParticipantsList');
+    elements.expenseCardCheckbox = document.getElementById('expenseCardCheckbox');
+    elements.liveSplitText = document.getElementById('liveSplitText');
+    elements.liveSplitDetailText = document.getElementById('liveSplitDetailText');
+    elements.liveCardPreview = document.getElementById('liveCardPreview');
+    elements.liveFeeText = document.getElementById('liveFeeText');
+    elements.liveCashbackText = document.getElementById('liveCashbackText');
+    elements.liveNetText = document.getElementById('liveNetText');
+    elements.liveCardNote = document.getElementById('liveCardNote');
+    elements.expenseFormError = document.getElementById('expenseFormError');
+    elements.expenseSubmitBtn = document.getElementById('expenseSubmitBtn');
+    elements.cancelExpenseEditBtn = document.getElementById('cancelExpenseEditBtn');
     elements.expenseEmptyState = document.getElementById('expenseEmptyState');
     elements.expenseTableWrap = document.getElementById('expenseTableWrap');
-    elements.previewExpensesBody = document.getElementById('previewExpensesBody');
+    elements.expenseTableBody = document.getElementById('expenseTableBody');
   }
 
   function showFeedback(message, type) {
@@ -73,6 +105,10 @@
     }
     el.textContent = message;
     el.hidden = false;
+  }
+
+  function cloneState(obj) {
+    return JSON.parse(JSON.stringify(obj));
   }
 
   function persistState(nextState, successMessage) {
@@ -101,13 +137,16 @@
     }
   }
 
-  function populateCurrencySelect() {
-    elements.tripCurrencySelect.textContent = '';
-    app.data.getCurrencyList().forEach(function (meta) {
-      var option = document.createElement('option');
-      option.value = meta.code;
-      option.textContent = meta.name + '（' + meta.code + '）';
-      elements.tripCurrencySelect.appendChild(option);
+  function populateCurrencySelects() {
+    var list = app.data.getCurrencyList();
+    [elements.tripCurrencySelect, elements.expenseCurrencySelect].forEach(function (selectEl) {
+      selectEl.textContent = '';
+      list.forEach(function (meta) {
+        var option = document.createElement('option');
+        option.value = meta.code;
+        option.textContent = meta.name + '（' + meta.code + '）';
+        selectEl.appendChild(option);
+      });
     });
   }
 
@@ -129,6 +168,14 @@
     return '最後儲存時間：' + date.toLocaleString('zh-TW', { hour12: false });
   }
 
+  function getTodayIso() {
+    var now = new Date();
+    var year = now.getFullYear();
+    var month = String(now.getMonth() + 1).padStart(2, '0');
+    var day = String(now.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+  }
+
   function isValidEmailFormat(email) {
     if (!email) {
       return true;
@@ -136,9 +183,6 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
-  /**
-   * 計算特定成員在目前旅程中關聯到的支出筆數（付款人或分攤對象）
-   */
   function countMemberExpenses(trip, memberId) {
     var expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
     return expenses.reduce(function (count, expense) {
@@ -148,6 +192,30 @@
         expense.participantIds.indexOf(memberId) !== -1;
       return count + (isPayer || isParticipant ? 1 : 0);
     }, 0);
+  }
+
+  function getSelectedParticipantIds() {
+    var checked = elements.expenseParticipantsList.querySelectorAll('input[type="checkbox"]:checked');
+    return Array.prototype.map.call(checked, function (input) {
+      return input.value;
+    });
+  }
+
+  function syncParticipantChipStyles() {
+    var chips = elements.expenseParticipantsList.querySelectorAll('.checkbox-chip');
+    Array.prototype.forEach.call(chips, function (chip) {
+      var input = chip.querySelector('input[type="checkbox"]');
+      chip.classList.toggle('is-checked', Boolean(input && input.checked));
+    });
+  }
+
+  function getActiveCardRates() {
+    var fee = Number(state.cardSettings.foreignFeeRate);
+    var cb = Number(state.cardSettings.cashbackRate);
+    return {
+      foreignFeeRate: Number.isFinite(fee) && fee >= 0 ? fee : 0,
+      cashbackRate: Number.isFinite(cb) && cb >= 0 ? cb : 0
+    };
   }
 
   /* ==================== 渲染函式 ==================== */
@@ -276,15 +344,212 @@
     });
   }
 
-  function renderExpensePreview(trip) {
-    if (!trip) {
-      elements.expensePreviewSection.hidden = true;
+  function renderCardSettings() {
+    var rates = getActiveCardRates();
+    if (document.activeElement !== elements.cardFeeRateInput) {
+      elements.cardFeeRateInput.value = String(rates.foreignFeeRate);
+    }
+    if (document.activeElement !== elements.cardCashbackRateInput) {
+      elements.cardCashbackRateInput.value = String(rates.cashbackRate);
+    }
+
+    var netRate = rates.cashbackRate - rates.foreignFeeRate;
+    var sign = netRate > 0 ? '+' : '';
+    elements.cardNetRateText.textContent = sign + netRate.toFixed(2) + '%';
+    elements.cardNetRateText.classList.toggle('is-negative', netRate < 0);
+  }
+
+  function renderExpenseFormOptions(trip) {
+    var members = Array.isArray(trip.members) ? trip.members : [];
+    var prevPayer = elements.expensePayerSelect.value;
+    var prevSelectedIds = getSelectedParticipantIds();
+    var hasPrevCheckboxes = elements.expenseParticipantsList.children.length > 0;
+
+    // 付款人選單
+    elements.expensePayerSelect.textContent = '';
+    members.forEach(function (member) {
+      var opt = document.createElement('option');
+      opt.value = member.id;
+      opt.textContent = member.name;
+      elements.expensePayerSelect.appendChild(opt);
+    });
+
+    if (prevPayer && members.some(function (m) { return m.id === prevPayer; })) {
+      elements.expensePayerSelect.value = prevPayer;
+    }
+
+    // 分攤對象多選框
+    elements.expenseParticipantsList.textContent = '';
+    members.forEach(function (member) {
+      var label = document.createElement('label');
+      label.className = 'checkbox-chip';
+
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = member.id;
+      if (editingExpenseId || hasPrevCheckboxes) {
+        input.checked = prevSelectedIds.indexOf(member.id) !== -1;
+      } else {
+        input.checked = true;
+      }
+
+      var textSpan = document.createElement('span');
+      textSpan.textContent = member.name;
+
+      label.appendChild(input);
+      label.appendChild(textSpan);
+      elements.expenseParticipantsList.appendChild(label);
+    });
+
+    syncParticipantChipStyles();
+
+    // 若非編輯狀態且日期尚未填寫，預設為旅程開始日期或今日
+    if (!editingExpenseId && !elements.expenseDateInput.value) {
+      elements.expenseDateInput.value = trip.startDate || getTodayIso();
+    }
+    if (!editingExpenseId && !elements.expenseCurrencySelect.value) {
+      elements.expenseCurrencySelect.value = trip.baseCurrency || 'JPY';
+    }
+  }
+
+  function updateExpenseLivePreview() {
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
       return;
     }
 
-    elements.expensePreviewSection.hidden = false;
+    var baseCurrency = activeTrip.baseCurrency || 'JPY';
+    var currency = elements.expenseCurrencySelect.value || baseCurrency;
+    var isForeign = currency !== baseCurrency;
+    var amount = Number(elements.expenseAmountInput.value);
+    var rate = isForeign ? Number(elements.expenseRateInput.value) : 1;
+
+    // 顯示或隱藏手動匯率欄位
+    elements.exchangeRateRow.hidden = !isForeign;
+    if (isForeign) {
+      elements.rateFromCode.textContent = currency;
+      elements.rateToCode.textContent = baseCurrency;
+      if (Number.isFinite(amount) && amount > 0 && Number.isFinite(rate) && rate > 0) {
+        var converted = app.calc.convertToBaseCurrency(amount, currency, baseCurrency, rate);
+        var convertedRounded = app.calc.roundByCurrency(converted, baseCurrency);
+        elements.convertedPreviewText.textContent =
+          '換算主要幣別：≈ ' + app.data.formatMoney(convertedRounded, baseCurrency);
+      } else {
+        elements.convertedPreviewText.textContent = '請輸入大於 0 的匯率與金額以預覽換算';
+      }
+    }
+
+    // 即時人均分攤試算
+    var participantIds = getSelectedParticipantIds();
+    var payerId = elements.expensePayerSelect.value;
+    var members = Array.isArray(activeTrip.members) ? activeTrip.members : [];
+    var memberMap = {};
+    members.forEach(function (m) { memberMap[m.id] = m.name; });
+
+    if (!Number.isFinite(amount) || amount <= 0 || participantIds.length === 0) {
+      elements.liveSplitText.textContent = '請輸入金額並選擇分攤對象';
+      elements.liveSplitDetailText.hidden = true;
+    } else if (isForeign && (!Number.isFinite(rate) || rate <= 0)) {
+      elements.liveSplitText.textContent = '請輸入有效手動匯率以計算主要幣別分攤';
+      elements.liveSplitDetailText.hidden = true;
+    } else {
+      var origSplit = app.calc.calculateExpenseSplit(amount, participantIds, payerId);
+      var splitSummary =
+        participantIds.length +
+        ' 人分攤，每人約 ' +
+        app.data.formatMoney(Math.round(origSplit.averageExact), currency);
+
+      if (isForeign) {
+        var baseAmount = app.calc.convertToBaseCurrency(amount, currency, baseCurrency, rate);
+        var baseSplit = app.calc.calculateExpenseSplit(baseAmount, participantIds, payerId);
+        splitSummary +=
+          '（≈ ' + app.data.formatMoney(baseSplit.baseShare, baseCurrency) + '／人）';
+        if (baseSplit.remainder !== 0) {
+          var absNameBase = memberMap[baseSplit.absorberId] || '付款人';
+          elements.liveSplitDetailText.textContent =
+            '依主要幣別整數四捨五入：差額 ' +
+            (baseSplit.remainder > 0 ? '+' : '') +
+            app.data.formatMoney(baseSplit.remainder, baseCurrency) +
+            ' 由「' + absNameBase + '」吸收（實際應付 ' +
+            app.data.formatMoney(baseSplit.shares[baseSplit.absorberId], baseCurrency) + '）。';
+          elements.liveSplitDetailText.hidden = false;
+        } else {
+          elements.liveSplitDetailText.hidden = true;
+        }
+      } else if (origSplit.remainder !== 0) {
+        var absName = memberMap[origSplit.absorberId] || '付款人';
+        elements.liveSplitDetailText.textContent =
+          '整數四捨五入：差額 ' +
+          (origSplit.remainder > 0 ? '+' : '') +
+          app.data.formatMoney(origSplit.remainder, currency) +
+          ' 由「' + absName + '」吸收（實際應付 ' +
+          app.data.formatMoney(origSplit.shares[origSplit.absorberId], currency) + '）。';
+        elements.liveSplitDetailText.hidden = false;
+      } else {
+        elements.liveSplitDetailText.hidden = true;
+      }
+
+      elements.liveSplitText.textContent = splitSummary;
+    }
+
+    // 即時刷卡海外回饋試算
+    var isCard = elements.expenseCardCheckbox.checked;
+    elements.liveCardPreview.hidden = !isCard;
+    elements.liveCardNote.hidden = !isCard;
+
+    if (isCard) {
+      var cardRates = getActiveCardRates();
+      var reward = app.calc.calculateCardReward(
+        amount > 0 ? amount : 0,
+        cardRates.foreignFeeRate,
+        cardRates.cashbackRate,
+        currency
+      );
+      elements.liveFeeText.textContent =
+        '+' + app.data.formatMoney(reward.foreignFee, currency) +
+        '（' + cardRates.foreignFeeRate + '%）';
+      elements.liveCashbackText.textContent =
+        '-' + app.data.formatMoney(reward.cashback, currency) +
+        '（' + cardRates.cashbackRate + '%）';
+      elements.liveNetText.textContent = app.data.formatMoney(reward.netExpense, currency);
+    }
+  }
+
+  function renderExpenses(trip) {
+    if (!trip) {
+      elements.expenseSection.hidden = true;
+      return;
+    }
+
+    elements.expenseSection.hidden = false;
+    renderCardSettings();
+
     var members = Array.isArray(trip.members) ? trip.members : [];
     var expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
+    var baseCurrency = trip.baseCurrency || 'JPY';
+
+    // 計算旅程總支出（換算成主要幣別）
+    var totalBase = expenses.reduce(function (sum, expense) {
+      var converted = app.calc.convertToBaseCurrency(
+        expense.amount,
+        expense.currency,
+        baseCurrency,
+        expense.exchangeRate
+      );
+      return sum + Math.round(converted);
+    }, 0);
+    elements.expenseTotalBadge.textContent =
+      '總支出（' + baseCurrency + '）：' + app.data.formatMoney(totalBase, baseCurrency);
+
+    if (members.length === 0) {
+      elements.expenseNoMemberNotice.hidden = false;
+      elements.expenseForm.hidden = true;
+    } else {
+      elements.expenseNoMemberNotice.hidden = true;
+      elements.expenseForm.hidden = false;
+      renderExpenseFormOptions(trip);
+      updateExpenseLivePreview();
+    }
 
     if (expenses.length === 0) {
       elements.expenseEmptyState.hidden = false;
@@ -300,39 +565,120 @@
       memberMap[member.id] = member.name;
     });
 
-    elements.previewExpensesBody.textContent = '';
+    elements.expenseTableBody.textContent = '';
     expenses.forEach(function (expense) {
       var tr = document.createElement('tr');
+      var isForeign = expense.currency && expense.currency !== baseCurrency;
+      var baseAmount = app.calc.convertToBaseCurrency(
+        expense.amount,
+        expense.currency,
+        baseCurrency,
+        expense.exchangeRate
+      );
 
+      // 日期
       var tdDate = document.createElement('td');
       tdDate.textContent = formatDisplayDate(expense.date).slice(5);
 
+      // 項目（含刷卡回饋試算小字）
       var tdTitle = document.createElement('td');
-      tdTitle.textContent = expense.title;
+      var titleText = document.createElement('span');
+      titleText.textContent = expense.title;
+      tdTitle.appendChild(titleText);
 
+      if (expense.isCardPayment) {
+        var cardTag = document.createElement('span');
+        cardTag.className = 'tag-inline';
+        cardTag.textContent = '刷卡';
+        tdTitle.appendChild(cardTag);
+
+        var feeRate = Number.isFinite(Number(expense.foreignFeeRate))
+          ? Number(expense.foreignFeeRate)
+          : state.cardSettings.foreignFeeRate;
+        var cbRate = Number.isFinite(Number(expense.cashbackRate))
+          ? Number(expense.cashbackRate)
+          : state.cardSettings.cashbackRate;
+        var reward = app.calc.calculateCardReward(expense.amount, feeRate, cbRate, expense.currency);
+
+        var rewardSub = document.createElement('span');
+        rewardSub.className = 'cell-subtext';
+        rewardSub.textContent =
+          '手續費 ' + app.data.formatMoney(reward.foreignFee, expense.currency) +
+          '｜回饋 ' + app.data.formatMoney(reward.cashback, expense.currency) +
+          '｜淨支出 ' + app.data.formatMoney(reward.netExpense, expense.currency);
+        tdTitle.appendChild(rewardSub);
+      }
+
+      // 付款人
       var tdPayer = document.createElement('td');
       tdPayer.textContent = memberMap[expense.payerId] || '未指定';
 
+      // 金額（非主要幣別附換算參考）
       var tdAmount = document.createElement('td');
       tdAmount.className = 'text-right';
-      tdAmount.textContent = app.data.formatMoney(expense.amount, expense.currency);
+      var amountMain = document.createElement('strong');
+      amountMain.textContent = app.data.formatMoney(expense.amount, expense.currency);
+      tdAmount.appendChild(amountMain);
 
+      if (isForeign) {
+        var convertedSub = document.createElement('span');
+        convertedSub.className = 'cell-subtext';
+        convertedSub.textContent =
+          '≈ ' + app.data.formatMoney(Math.round(baseAmount), baseCurrency) +
+          '（匯率 ' + expense.exchangeRate + '）';
+        tdAmount.appendChild(convertedSub);
+      }
+
+      // 分攤對象與人均
       var tdParticipants = document.createElement('td');
       var participantIds = Array.isArray(expense.participantIds) ? expense.participantIds : [];
-      if (members.length > 0 && participantIds.length === members.length) {
-        tdParticipants.textContent = '全部 ' + members.length + ' 人';
-      } else {
-        tdParticipants.textContent = participantIds
-          .map(function (id) { return memberMap[id] || '已移除成員'; })
-          .join('、');
+      var labelNames =
+        members.length > 0 && participantIds.length === members.length
+          ? '全部 ' + members.length + ' 人'
+          : participantIds.map(function (id) { return memberMap[id] || '已移除成員'; }).join('、');
+      tdParticipants.textContent = labelNames;
+
+      if (participantIds.length > 0) {
+        var splitInfo = app.calc.calculateExpenseSplit(baseAmount, participantIds, expense.payerId);
+        var splitSub = document.createElement('span');
+        splitSub.className = 'cell-subtext';
+        splitSub.textContent =
+          '人均 ' + app.data.formatMoney(splitInfo.baseShare, baseCurrency) +
+          (splitInfo.remainder !== 0 ? '（差額由付款人吸收）' : '');
+        tdParticipants.appendChild(splitSub);
       }
+
+      // 操作按鈕
+      var tdActions = document.createElement('td');
+      tdActions.className = 'text-right';
+      var actionGroup = document.createElement('div');
+      actionGroup.className = 'table-actions';
+
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-secondary btn-sm';
+      editBtn.textContent = '編輯';
+      editBtn.setAttribute('data-action', 'edit-expense');
+      editBtn.setAttribute('data-expense-id', expense.id);
+
+      var deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn btn-danger-outline btn-sm';
+      deleteBtn.textContent = '刪除';
+      deleteBtn.setAttribute('data-action', 'delete-expense');
+      deleteBtn.setAttribute('data-expense-id', expense.id);
+
+      actionGroup.appendChild(editBtn);
+      actionGroup.appendChild(deleteBtn);
+      tdActions.appendChild(actionGroup);
 
       tr.appendChild(tdDate);
       tr.appendChild(tdTitle);
       tr.appendChild(tdPayer);
       tr.appendChild(tdAmount);
       tr.appendChild(tdParticipants);
-      elements.previewExpensesBody.appendChild(tr);
+      tr.appendChild(tdActions);
+      elements.expenseTableBody.appendChild(tr);
     });
   }
 
@@ -341,18 +687,10 @@
     renderTripSelector(activeTrip);
     renderTripSummary(activeTrip);
     renderMembers(activeTrip);
-    renderExpensePreview(activeTrip);
+    renderExpenses(activeTrip);
   }
 
   /* ==================== 旅程表單操作 ==================== */
-
-  function getTodayIso() {
-    var now = new Date();
-    var year = now.getFullYear();
-    var month = String(now.getMonth() + 1).padStart(2, '0');
-    var day = String(now.getDate()).padStart(2, '0');
-    return year + '-' + month + '-' + day;
-  }
 
   function openTripForm(mode) {
     showInlineError(elements.tripFormError, '');
@@ -409,7 +747,7 @@
       return;
     }
 
-    var next = JSON.parse(JSON.stringify(state));
+    var next = cloneState(state);
 
     if (editingTripId) {
       var target = next.trips.find(function (trip) { return trip.id === editingTripId; });
@@ -445,6 +783,7 @@
       next.activeTripId = newTrip.id;
 
       resetMemberForm();
+      resetExpenseForm(true);
       closeTripForm();
       persistState(next, '已建立新旅程「' + name + '」。');
     }
@@ -457,8 +796,9 @@
     }
     closeTripForm();
     resetMemberForm();
+    resetExpenseForm(true);
 
-    var next = JSON.parse(JSON.stringify(state));
+    var next = cloneState(state);
     next.activeTripId = selectedId;
     var activeTrip = app.storage.getActiveTrip(next);
     persistState(next, activeTrip ? '已切換至旅程「' + activeTrip.name + '」。' : '');
@@ -475,12 +815,13 @@
       return;
     }
 
-    var next = JSON.parse(JSON.stringify(state));
+    var next = cloneState(state);
     next.trips = next.trips.filter(function (trip) { return trip.id !== activeTrip.id; });
     next.activeTripId = next.trips.length > 0 ? next.trips[0].id : null;
 
     closeTripForm();
     resetMemberForm();
+    resetExpenseForm(true);
     persistState(next, '已刪除旅程「' + activeTrip.name + '」。');
   }
 
@@ -546,7 +887,7 @@
       return;
     }
 
-    var next = JSON.parse(JSON.stringify(state));
+    var next = cloneState(state);
     var targetTrip = app.storage.getActiveTrip(next);
     if (!Array.isArray(targetTrip.members)) {
       targetTrip.members = [];
@@ -613,7 +954,7 @@
       return;
     }
 
-    var next = JSON.parse(JSON.stringify(state));
+    var next = cloneState(state);
     var targetTrip = app.storage.getActiveTrip(next);
     targetTrip.members = (targetTrip.members || []).filter(function (m) { return m.id !== memberId; });
 
@@ -623,6 +964,251 @@
     persistState(next, '已刪除成員「' + member.name + '」。');
   }
 
+  /* ==================== 信用卡設定與支出表單操作 ==================== */
+
+  function handleCardSettingsChange() {
+    var feeVal = Number(elements.cardFeeRateInput.value);
+    var cbVal = Number(elements.cardCashbackRateInput.value);
+    var next = cloneState(state);
+
+    next.cardSettings = {
+      foreignFeeRate: Number.isFinite(feeVal) && feeVal >= 0 ? Math.min(feeVal, 20) : 0,
+      cashbackRate: Number.isFinite(cbVal) && cbVal >= 0 ? Math.min(cbVal, 30) : 0
+    };
+
+    var result = app.storage.saveState(next);
+    state = result.state;
+    renderCardSettings();
+    updateExpenseLivePreview();
+    renderExpenses(app.storage.getActiveTrip(state));
+  }
+
+  function resetExpenseForm(clearOptions) {
+    editingExpenseId = null;
+    var activeTrip = app.storage.getActiveTrip(state);
+
+    elements.expenseFormTitle.textContent = '記一筆支出';
+    elements.expenseSubmitBtn.textContent = '新增支出';
+    elements.cancelExpenseEditBtn.hidden = true;
+    elements.expenseDateInput.value = activeTrip ? (activeTrip.startDate || getTodayIso()) : getTodayIso();
+    elements.expenseTitleInput.value = '';
+    elements.expenseAmountInput.value = '';
+    elements.expenseCurrencySelect.value = activeTrip ? (activeTrip.baseCurrency || 'JPY') : 'JPY';
+    elements.expenseRateInput.value = '';
+    elements.expenseCardCheckbox.checked = false;
+
+    if (clearOptions) {
+      // 切換或重設旅程時清空選項，讓下次渲染預設全選新旅程的成員
+      elements.expensePayerSelect.textContent = '';
+      elements.expenseParticipantsList.textContent = '';
+    } else {
+      // 同一旅程新增／取消後，預設全選分攤對象
+      var inputs = elements.expenseParticipantsList.querySelectorAll('input[type="checkbox"]');
+      Array.prototype.forEach.call(inputs, function (input) {
+        input.checked = true;
+      });
+      syncParticipantChipStyles();
+    }
+
+    showInlineError(elements.expenseFormError, '');
+    updateExpenseLivePreview();
+  }
+
+  function prefillExchangeRate() {
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
+      return;
+    }
+    var currency = elements.expenseCurrencySelect.value;
+    if (currency === activeTrip.baseCurrency) {
+      elements.expenseRateInput.value = '1';
+      return;
+    }
+    var cached = activeTrip.exchangeRates && Number(activeTrip.exchangeRates[currency]);
+    if (Number.isFinite(cached) && cached > 0) {
+      elements.expenseRateInput.value = String(cached);
+    } else if (!editingExpenseId) {
+      elements.expenseRateInput.value = '';
+    }
+  }
+
+  function startEditExpense(expenseId) {
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
+      return;
+    }
+    var expense = (activeTrip.expenses || []).find(function (e) { return e.id === expenseId; });
+    if (!expense) {
+      return;
+    }
+
+    editingExpenseId = expense.id;
+    elements.expenseFormTitle.textContent = '編輯支出';
+    elements.expenseSubmitBtn.textContent = '儲存變更';
+    elements.cancelExpenseEditBtn.hidden = false;
+
+    elements.expenseDateInput.value = expense.date || '';
+    elements.expenseTitleInput.value = expense.title || '';
+    elements.expensePayerSelect.value = expense.payerId || '';
+    elements.expenseAmountInput.value = String(expense.amount);
+    elements.expenseCurrencySelect.value = expense.currency || activeTrip.baseCurrency;
+    elements.expenseRateInput.value =
+      expense.currency !== activeTrip.baseCurrency ? String(expense.exchangeRate || '') : '1';
+    elements.expenseCardCheckbox.checked = Boolean(expense.isCardPayment);
+
+    var participantIds = Array.isArray(expense.participantIds) ? expense.participantIds : [];
+    var inputs = elements.expenseParticipantsList.querySelectorAll('input[type="checkbox"]');
+    Array.prototype.forEach.call(inputs, function (input) {
+      input.checked = participantIds.indexOf(input.value) !== -1;
+    });
+    syncParticipantChipStyles();
+    showInlineError(elements.expenseFormError, '');
+    updateExpenseLivePreview();
+    elements.expenseTitleInput.focus();
+  }
+
+  function handleExpenseFormSubmit(event) {
+    event.preventDefault();
+
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
+      showInlineError(elements.expenseFormError, '請先建立或選擇一個旅程。');
+      return;
+    }
+    if (!Array.isArray(activeTrip.members) || activeTrip.members.length === 0) {
+      showInlineError(elements.expenseFormError, '請先新增至少 1 位成員後再記帳。');
+      return;
+    }
+
+    var date = elements.expenseDateInput.value;
+    var title = elements.expenseTitleInput.value.trim();
+    var payerId = elements.expensePayerSelect.value;
+    var amount = Number(elements.expenseAmountInput.value);
+    var currency = elements.expenseCurrencySelect.value || activeTrip.baseCurrency;
+    var isForeign = currency !== activeTrip.baseCurrency;
+    var exchangeRate = isForeign ? Number(elements.expenseRateInput.value) : 1;
+    var participantIds = getSelectedParticipantIds();
+    var isCardPayment = elements.expenseCardCheckbox.checked;
+
+    if (!date) {
+      showInlineError(elements.expenseFormError, '請選擇支出日期。');
+      return;
+    }
+    if (!title) {
+      showInlineError(elements.expenseFormError, '請輸入支出項目名稱。');
+      return;
+    }
+    if (!payerId) {
+      showInlineError(elements.expenseFormError, '請選擇付款人。');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showInlineError(elements.expenseFormError, '請輸入大於 0 的正確金額。');
+      return;
+    }
+    if (isForeign && (!Number.isFinite(exchangeRate) || exchangeRate <= 0)) {
+      showInlineError(elements.expenseFormError, '支出幣別與旅程主要幣別不同，請輸入大於 0 的手動匯率。');
+      return;
+    }
+    if (participantIds.length === 0) {
+      showInlineError(elements.expenseFormError, '請至少勾選 1 位分攤對象。');
+      return;
+    }
+
+    var cardRates = getActiveCardRates();
+    var next = cloneState(state);
+    var targetTrip = app.storage.getActiveTrip(next);
+    if (!Array.isArray(targetTrip.expenses)) {
+      targetTrip.expenses = [];
+    }
+    if (!targetTrip.exchangeRates || typeof targetTrip.exchangeRates !== 'object') {
+      targetTrip.exchangeRates = {};
+    }
+    targetTrip.exchangeRates[targetTrip.baseCurrency] = 1;
+    if (isForeign) {
+      targetTrip.exchangeRates[currency] = exchangeRate;
+    }
+
+    var payload = {
+      date: date,
+      title: title,
+      payerId: payerId,
+      amount: app.calc.roundByCurrency(amount, currency),
+      currency: currency,
+      exchangeRate: isForeign ? exchangeRate : 1,
+      participantIds: participantIds,
+      isCardPayment: isCardPayment,
+      foreignFeeRate: cardRates.foreignFeeRate,
+      cashbackRate: cardRates.cashbackRate
+    };
+
+    if (editingExpenseId) {
+      var idx = targetTrip.expenses.findIndex(function (e) { return e.id === editingExpenseId; });
+      if (idx === -1) {
+        showInlineError(elements.expenseFormError, '找不到要編輯的支出紀錄，請重試。');
+        return;
+      }
+      payload.id = editingExpenseId;
+      targetTrip.expenses[idx] = payload;
+      resetExpenseForm();
+      persistState(next, '已更新支出「' + title + '」。');
+    } else {
+      payload.id = app.data.generateId('expense');
+      targetTrip.expenses.push(payload);
+      resetExpenseForm();
+      persistState(next, '已新增支出「' + title + '」。');
+    }
+  }
+
+  function handleExpenseTableClick(event) {
+    var button = event.target.closest('button[data-action]');
+    if (!button) {
+      return;
+    }
+
+    var action = button.getAttribute('data-action');
+    var expenseId = button.getAttribute('data-expense-id');
+    if (action === 'edit-expense') {
+      startEditExpense(expenseId);
+      return;
+    }
+    if (action === 'delete-expense') {
+      handleDeleteExpense(expenseId);
+    }
+  }
+
+  function handleDeleteExpense(expenseId) {
+    var activeTrip = app.storage.getActiveTrip(state);
+    if (!activeTrip) {
+      return;
+    }
+    var expense = (activeTrip.expenses || []).find(function (e) { return e.id === expenseId; });
+    if (!expense) {
+      return;
+    }
+    if (!global.confirm('確定要刪除支出「' + expense.title + '」嗎？')) {
+      return;
+    }
+
+    var next = cloneState(state);
+    var targetTrip = app.storage.getActiveTrip(next);
+    targetTrip.expenses = (targetTrip.expenses || []).filter(function (e) { return e.id !== expenseId; });
+
+    if (editingExpenseId === expenseId) {
+      resetExpenseForm();
+    }
+    persistState(next, '已刪除支出「' + expense.title + '」。');
+  }
+
+  function setAllParticipants(checked) {
+    var inputs = elements.expenseParticipantsList.querySelectorAll('input[type="checkbox"]');
+    Array.prototype.forEach.call(inputs, function (input) {
+      input.checked = checked;
+    });
+    syncParticipantChipStyles();
+    updateExpenseLivePreview();
+  }
+
   /* ==================== 範例資料與清除 ==================== */
 
   function handleLoadSample() {
@@ -630,6 +1216,7 @@
     resetMemberForm();
     var result = app.storage.loadSampleTrip(state);
     state = result.state;
+    resetExpenseForm(true);
     renderAll();
 
     if (result.ok) {
@@ -646,6 +1233,7 @@
     closeTripForm();
     resetMemberForm();
     state = app.storage.clearState();
+    resetExpenseForm(true);
     renderAll();
     showFeedback('已清除本機儲存的所有資料。', 'success');
   }
@@ -653,6 +1241,7 @@
   /* ==================== 初始化 ==================== */
 
   function bindEvents() {
+    // 旅程
     elements.loadSampleBtn.addEventListener('click', handleLoadSample);
     elements.clearDataBtn.addEventListener('click', handleClearData);
     elements.tripSelect.addEventListener('change', handleTripSwitch);
@@ -662,15 +1251,40 @@
     elements.tripForm.addEventListener('submit', handleTripFormSubmit);
     elements.cancelTripFormBtn.addEventListener('click', closeTripForm);
 
+    // 成員
     elements.memberForm.addEventListener('submit', handleMemberFormSubmit);
     elements.cancelMemberEditBtn.addEventListener('click', resetMemberForm);
     elements.memberTableBody.addEventListener('click', handleMemberTableClick);
+
+    // 信用卡設定
+    elements.cardFeeRateInput.addEventListener('input', handleCardSettingsChange);
+    elements.cardCashbackRateInput.addEventListener('input', handleCardSettingsChange);
+
+    // 支出記帳
+    elements.expenseForm.addEventListener('submit', handleExpenseFormSubmit);
+    elements.cancelExpenseEditBtn.addEventListener('click', function () { resetExpenseForm(false); });
+    elements.expenseTableBody.addEventListener('click', handleExpenseTableClick);
+    elements.selectAllParticipantsBtn.addEventListener('click', function () { setAllParticipants(true); });
+    elements.clearParticipantsBtn.addEventListener('click', function () { setAllParticipants(false); });
+
+    elements.expenseAmountInput.addEventListener('input', updateExpenseLivePreview);
+    elements.expenseRateInput.addEventListener('input', updateExpenseLivePreview);
+    elements.expensePayerSelect.addEventListener('change', updateExpenseLivePreview);
+    elements.expenseCardCheckbox.addEventListener('change', updateExpenseLivePreview);
+    elements.expenseCurrencySelect.addEventListener('change', function () {
+      prefillExchangeRate();
+      updateExpenseLivePreview();
+    });
+    elements.expenseParticipantsList.addEventListener('change', function () {
+      syncParticipantChipStyles();
+      updateExpenseLivePreview();
+    });
   }
 
   function init() {
     cacheElements();
     renderStorageBadge();
-    populateCurrencySelect();
+    populateCurrencySelects();
     state = app.storage.loadState();
     renderAll();
     bindEvents();

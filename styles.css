@@ -45,7 +45,7 @@ body {
 }
 
 .container {
-  width: min(100% - 32px, 1040px);
+  width: min(100% - 32px, 1080px);
   margin: 0 auto;
 }
 
@@ -77,15 +77,17 @@ body {
   color: var(--text-secondary);
 }
 
-.status-badge {
+.status-badge,
+.total-pill {
   display: inline-flex;
   align-items: center;
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 600;
   background-color: var(--primary-soft);
   color: var(--primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .status-badge.is-ok {
@@ -263,14 +265,34 @@ body {
   border-radius: var(--radius-sm);
 }
 
-.member-form {
+.member-form,
+.expense-form {
   margin-bottom: 18px;
+}
+
+.card-settings-panel {
+  background-color: #f8fbff;
+  border-color: #dbeafe;
+}
+
+.sub-panel-header {
+  margin-bottom: 12px;
 }
 
 .sub-panel-title {
   margin: 0 0 14px;
   font-size: 0.98rem;
   font-weight: 700;
+}
+
+.sub-panel-title.no-margin {
+  margin-bottom: 2px;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
 }
 
 .form-grid {
@@ -285,6 +307,19 @@ body {
 .form-grid-member {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
   align-items: end;
+}
+
+.form-grid-card-settings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+
+.form-grid-expense {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field-span-2 {
+  grid-column: span 2;
 }
 
 .field {
@@ -321,6 +356,201 @@ body {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
+.net-rate-box {
+  background-color: var(--surface);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 8px 12px;
+  gap: 2px;
+}
+
+.net-rate-value {
+  font-size: 1rem;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.net-rate-value.is-negative {
+  color: var(--danger);
+}
+
+/* 手動匯率列 */
+.exchange-rate-row {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background-color: var(--warning-soft);
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exchange-rate-field {
+  min-width: 240px;
+  flex: 1 1 260px;
+}
+
+.rate-preview-text {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分攤對象多選 */
+.participants-block {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.participants-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkbox-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.checkbox-chip:hover {
+  border-color: var(--primary);
+}
+
+.checkbox-chip.is-checked {
+  background-color: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.checkbox-chip input {
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* 刷卡開關 */
+.switch-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.switch-row input {
+  margin-top: 4px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+/* 即時試算預覽框 */
+.live-preview {
+  margin-top: 14px;
+  padding: 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preview-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.preview-value {
+  font-size: 0.98rem;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-subtext {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.card-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.reward-item {
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reward-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.reward-value {
+  font-size: 0.98rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-value.is-fee {
+  color: var(--warning);
+}
+
+.reward-value.is-cashback {
+  color: var(--success);
+}
+
+.reward-value.is-net {
+  color: var(--text);
+}
+
 .form-error {
   margin: 10px 0 0;
   font-size: 0.88rem;
@@ -347,7 +577,7 @@ body {
 }
 
 .compact-empty {
-  margin-top: 0;
+  margin-top: 16px;
   padding: 24px 16px;
 }
 
@@ -409,14 +639,15 @@ body {
 }
 
 .card-header + .table-wrap,
-.member-form + .table-wrap {
+.member-form + .table-wrap,
+.expense-form + .table-wrap {
   margin-top: 16px;
 }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 560px;
+  min-width: 620px;
   font-size: 0.92rem;
 }
 
@@ -425,7 +656,7 @@ body {
   padding: 11px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .data-table th {
@@ -449,6 +680,26 @@ body {
   display: inline-flex;
   gap: 6px;
   justify-content: flex-end;
+}
+
+.cell-subtext {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.tag-inline {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background-color: var(--success-soft);
+  color: var(--success);
+  vertical-align: middle;
 }
 
 .muted-cell {
@@ -486,6 +737,10 @@ body {
   gap: 16px;
 }
 
+.placeholder-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* 頁尾 */
 .app-footer {
   border-top: 1px solid var(--border);
@@ -503,8 +758,13 @@ body {
 /* RWD 響應式斷點 */
 @media (max-width: 860px) {
   .summary-grid,
-  .form-grid-trip {
+  .form-grid-trip,
+  .form-grid-expense {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-span-2 {
+    grid-column: span 2;
   }
 
   .form-grid-member {
@@ -515,7 +775,8 @@ body {
     grid-column: 1 / -1;
   }
 
-  .placeholder-grid {
+  .placeholder-grid,
+  .placeholder-grid-2 {
     grid-template-columns: 1fr;
   }
 }
@@ -531,8 +792,15 @@ body {
 
   .summary-grid,
   .form-grid-trip,
-  .form-grid-member {
+  .form-grid-member,
+  .form-grid-card-settings,
+  .form-grid-expense,
+  .card-reward-grid {
     grid-template-columns: 1fr;
+  }
+
+  .field-span-2 {
+    grid-column: span 1;
   }
 
   .trip-toolbar .btn-group,
