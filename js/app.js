@@ -1,4 +1,4 @@
-/* 旅遊分帳系統：第 2～4 步（旅程與成員管理、支出記帳 CRUD、多幣別與回饋試算、分帳結算與最簡轉帳建議） */
+/* 旅遊分帳系統：第 1～5 步完整版（登入狀態、旅程與成員、支出與回饋試算、分帳結算與最簡轉帳建議） */
 (function (global) {
   'use strict';
 
@@ -11,7 +11,24 @@
 
   function cacheElements() {
     elements.storageBadge = document.getElementById('storageBadge');
+    elements.headerUserBar = document.getElementById('headerUserBar');
+    elements.headerUserAvatar = document.getElementById('headerUserAvatar');
+    elements.headerUserName = document.getElementById('headerUserName');
+    elements.headerUserRole = document.getElementById('headerUserRole');
+    elements.logoutBtn = document.getElementById('logoutBtn');
     elements.feedbackBanner = document.getElementById('feedbackBanner');
+
+    // 登入區與主工作區
+    elements.loginSection = document.getElementById('loginSection');
+    elements.loginForm = document.getElementById('loginForm');
+    elements.loginEmailInput = document.getElementById('loginEmailInput');
+    elements.loginNameInput = document.getElementById('loginNameInput');
+    elements.loginFormError = document.getElementById('loginFormError');
+    elements.appWorkspace = document.getElementById('appWorkspace');
+
+    // 登入與登出
+    elements.loginForm.addEventListener('submit', handleLoginSubmit);
+    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程工具列與按鈕
     elements.loadSampleBtn = document.getElementById('loadSampleBtn');
@@ -20,6 +37,10 @@
     elements.newTripBtn = document.getElementById('newTripBtn');
     elements.editTripBtn = document.getElementById('editTripBtn');
     elements.deleteTripBtn = document.getElementById('deleteTripBtn');
+
+    // 登入與登出
+    elements.loginForm.addEventListener('submit', handleLoginSubmit);
+    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程表單
     elements.tripForm = document.getElementById('tripForm');
@@ -30,6 +51,10 @@
     elements.tripCurrencySelect = document.getElementById('tripCurrencySelect');
     elements.tripFormError = document.getElementById('tripFormError');
     elements.cancelTripFormBtn = document.getElementById('cancelTripFormBtn');
+
+    // 登入與登出
+    elements.loginForm.addEventListener('submit', handleLoginSubmit);
+    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程摘要與空狀態
     elements.emptyState = document.getElementById('emptyState');
@@ -893,7 +918,30 @@
     document.body.removeChild(textarea);
   }
 
+  function renderAuthView() {
+    var auth = state && state.auth ? state.auth : { isLoggedIn: false, user: null };
+    var loggedIn = Boolean(auth.isLoggedIn && auth.user && auth.user.email);
+
+    elements.headerUserBar.hidden = !loggedIn;
+    elements.loginSection.hidden = loggedIn;
+    elements.appWorkspace.hidden = !loggedIn;
+
+    if (loggedIn) {
+      var displayName = auth.user.name || auth.user.email.split('@')[0] || '旅伴';
+      elements.headerUserName.textContent = displayName;
+      elements.headerUserAvatar.textContent = displayName.charAt(0).toUpperCase();
+      elements.headerUserRole.textContent =
+        auth.user.role === 'authorized' ? '授權帳號・已登入' : '旅程成員・已登入';
+    }
+
+    return loggedIn;
+  }
+
   function renderAll() {
+    var loggedIn = renderAuthView();
+    if (!loggedIn) {
+      return;
+    }
     var activeTrip = app.storage.getActiveTrip(state);
     renderTripSelector(activeTrip);
     renderTripSummary(activeTrip);
@@ -1439,20 +1487,70 @@
   }
 
   function handleClearData() {
-    if (!global.confirm('確定要清除本機儲存的所有旅程、成員與支出資料嗎？此動作無法復原。')) {
+    if (!global.confirm('確定要清除本機儲存的所有旅程、成員與支出資料嗎？此動作無法復原（登入狀態將保留）。')) {
       return;
     }
     closeTripForm();
     resetMemberForm();
-    state = app.storage.clearState();
+    var currentAuth = state && state.auth ? cloneState(state.auth) : { isLoggedIn: false, user: null };
+    var fresh = app.storage.clearState();
+    fresh.auth = currentAuth;
     resetExpenseForm(true);
+    persistState(fresh, '已清除本機儲存的旅程與支出資料。');
+  }
+
+  /* ==================== 模擬 Google 登入與登出 ==================== */
+
+  function handleLoginSubmit(event) {
+    event.preventDefault();
+    showInlineError(elements.loginFormError, '');
+
+    var email = elements.loginEmailInput.value.trim();
+    var displayName = elements.loginNameInput.value.trim();
+
+    if (!email) {
+      showInlineError(elements.loginFormError, '請輸入 Google 帳號 Email。');
+      return;
+    }
+    if (!isValidEmailFormat(email)) {
+      showInlineError(elements.loginFormError, 'Email 格式不正確，請重新確認。');
+      return;
+    }
+
+    var result = app.storage.loginUser(state, email, displayName);
+    if (!result.ok) {
+      showInlineError(elements.loginFormError, result.error || '登入失敗，請稍後再試。');
+      return;
+    }
+
+    state = result.state;
+    elements.loginEmailInput.value = '';
+    elements.loginNameInput.value = '';
     renderAll();
-    showFeedback('已清除本機儲存的所有資料。', 'success');
+    showFeedback('歡迎回來，' + state.auth.user.name + '！已成功登入旅遊分帳系統。', 'success');
+  }
+
+  function handleLogout() {
+    if (!global.confirm('確定要登出嗎？（本機已儲存的旅程資料不會被刪除）')) {
+      return;
+    }
+    closeTripForm();
+    resetMemberForm();
+    resetExpenseForm(true);
+
+    var result = app.storage.logoutUser(state);
+    state = result.state;
+    renderAll();
+    showFeedback('已安全登出。', 'success');
   }
 
   /* ==================== 初始化 ==================== */
 
   function bindEvents() {
+    // 登入與登出
+    elements.loginForm.addEventListener('submit', handleLoginSubmit);
+    elements.logoutBtn.addEventListener('click', handleLogout);
+
     // 旅程
     elements.loadSampleBtn.addEventListener('click', handleLoadSample);
     elements.clearDataBtn.addEventListener('click', handleClearData);

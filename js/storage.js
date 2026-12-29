@@ -161,7 +161,7 @@
   }
 
   /**
-   * 檢查輸入的 Email 是否在允許存取的白名單內（供第 5 步登入流程使用）
+   * 檢查輸入的 Email 是否在允許存取的白名單內
    */
   function isEmailAllowed(email) {
     if (typeof email !== 'string') {
@@ -169,6 +169,82 @@
     }
     var normalized = email.trim().toLowerCase();
     return ALLOWED_EMAILS.indexOf(normalized) !== -1;
+  }
+
+  /**
+   * 檢查 Email 是否具備存取權限（系統授權白名單，或任一已建立旅程成員的綁定 Email）
+   */
+  function checkEmailAccess(email, state) {
+    if (typeof email !== 'string') {
+      return { allowed: false, role: null };
+    }
+    var normalized = email.trim().toLowerCase();
+    if (!normalized) {
+      return { allowed: false, role: null };
+    }
+    if (isEmailAllowed(normalized)) {
+      return { allowed: true, role: 'authorized' };
+    }
+
+    var trips = state && Array.isArray(state.trips) ? state.trips : [];
+    var isTripMember = trips.some(function (trip) {
+      var members = trip && Array.isArray(trip.members) ? trip.members : [];
+      return members.some(function (member) {
+        return member && typeof member.email === 'string' &&
+          member.email.trim().toLowerCase() === normalized;
+      });
+    });
+
+    if (isTripMember) {
+      return { allowed: true, role: 'member' };
+    }
+    return { allowed: false, role: null };
+  }
+
+  /**
+   * 模擬 Google 登入並將登入狀態持久化至 LocalStorage
+   */
+  function loginUser(state, email, displayName) {
+    var next = normalizeState(state);
+    var normalizedEmail = String(email || '').trim().toLowerCase();
+    var access = checkEmailAccess(normalizedEmail, next);
+
+    if (!access.allowed) {
+      return {
+        ok: false,
+        state: next,
+        error: '此 Email 尚未在授權白名單或任何旅程成員名單中，無法存取旅程資料。'
+      };
+    }
+
+    var finalName = String(displayName || '').trim();
+    if (!finalName) {
+      finalName = normalizedEmail.split('@')[0] || '旅伴';
+    }
+
+    next.auth = {
+      isLoggedIn: true,
+      user: {
+        name: finalName,
+        email: normalizedEmail,
+        role: access.role,
+        loginAt: new Date().toISOString()
+      }
+    };
+
+    return saveState(next);
+  }
+
+  /**
+   * 登出並清除登入狀態（保留本機旅程與支出資料）
+   */
+  function logoutUser(state) {
+    var next = normalizeState(state);
+    next.auth = {
+      isLoggedIn: false,
+      user: null
+    };
+    return saveState(next);
   }
 
   app.storage = {
@@ -179,6 +255,9 @@
     getActiveTrip: getActiveTrip,
     loadSampleTrip: loadSampleTrip,
     clearState: clearState,
-    isEmailAllowed: isEmailAllowed
+    isEmailAllowed: isEmailAllowed,
+    checkEmailAccess: checkEmailAccess,
+    loginUser: loginUser,
+    logoutUser: logoutUser
   };
 })(window);

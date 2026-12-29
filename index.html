@@ -15,6 +15,14 @@
       </div>
       <div class="header-actions">
         <span id="storageBadge" class="status-badge">儲存狀態檢查中…</span>
+        <div id="headerUserBar" class="header-user-bar" hidden>
+          <span id="headerUserAvatar" class="user-avatar" aria-hidden="true">U</span>
+          <div class="user-meta">
+            <strong id="headerUserName" class="user-name">—</strong>
+            <span id="headerUserRole" class="user-role">已登入</span>
+          </div>
+          <button id="logoutBtn" type="button" class="btn btn-secondary btn-sm">登出</button>
+        </div>
       </div>
     </div>
   </header>
@@ -22,6 +30,37 @@
   <main class="container main-content">
     <!-- 全域提示訊息 -->
     <div id="feedbackBanner" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- 模擬 Google 登入卡片（未登入時顯示） -->
+    <section id="loginSection" class="card login-card" aria-labelledby="loginSectionTitle">
+      <div class="login-brand">
+        <div class="login-icon" aria-hidden="true">G</div>
+        <div>
+          <h2 id="loginSectionTitle" class="card-title">登入旅遊分帳系統</h2>
+          <p class="card-desc">請輸入已授權的 Google 帳號 Email 以存取與操作旅程資料。</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="field">
+          <label for="loginEmailInput" class="field-label">Google 帳號 Email <span class="required">*</span></label>
+          <input id="loginEmailInput" type="email" class="input-control" placeholder="user@example.com" autocomplete="email" maxlength="120" required />
+        </div>
+        <div class="field">
+          <label for="loginNameInput" class="field-label">顯示名稱（選填）</label>
+          <input id="loginNameInput" type="text" class="input-control" placeholder="例如：旅伴小陳" maxlength="30" />
+        </div>
+        <p id="loginFormError" class="form-error" hidden></p>
+        <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-block">使用 Google 模擬登入</button>
+      </form>
+
+      <p class="login-note">
+        ※ 本系統採用純前端模擬登入與 LocalStorage 本機儲存（免金鑰、可離線執行，登出不會刪除已儲存的旅程資料）。已綁定於任一旅程成員名單的 Email 亦可登入存取。
+      </p>
+    </section>
+
+    <!-- 登入後顯示的主要工作區 -->
+    <div id="appWorkspace" class="app-workspace" hidden>
 
     <!-- 旅程管理卡片 -->
     <section class="card" aria-labelledby="tripSectionTitle">
@@ -373,13 +412,7 @@
       </div>
     </section>
 
-    <!-- 後續步驟骨架預留區 -->
-    <section class="placeholder-grid placeholder-grid-1" aria-label="後續開發模組">
-      <article class="card card-muted">
-        <h2 class="card-title">登入狀態管理</h2>
-        <p class="card-desc">將於第 5 步實作模擬 Google 登入／登出與授權檢核。</p>
-      </article>
-    </section>
+    </div>
   </main>
 
   <footer class="app-footer">
