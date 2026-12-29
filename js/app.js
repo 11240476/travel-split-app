@@ -1480,7 +1480,7 @@
     renderAll();
 
     if (result.ok) {
-      showFeedback('已載入「京阪五日賞楓行」範例資料（4 位成員、5 筆支出），並儲存至 LocalStorage。', 'success');
+      showFeedback('已載入「日本東京跨年」範例資料（5 位成員、5 筆支出），並儲存至 LocalStorage。', 'success');
     } else {
       showFeedback(result.error, 'error');
     }

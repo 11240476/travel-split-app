@@ -127,7 +127,7 @@
   }
 
   /**
-   * 載入或重設「京阪五日賞楓行」範例測試資料並保存
+   * 載入或重設「日本東京跨年」範例測試資料並保存
    */
   function loadSampleTrip(state) {
     var next = normalizeState(state);

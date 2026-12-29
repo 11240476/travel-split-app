@@ -14,7 +14,7 @@
   };
 
   // 範例旅程 ID（一鍵載入時用來識別與覆寫範例資料）
-  var SAMPLE_TRIP_ID = 'trip-kyoto-osaka-2026';
+  var SAMPLE_TRIP_ID = 'trip-tokyo-newyear-2026';
 
   /**
    * 產生簡易且唯一的識別碼
@@ -80,86 +80,87 @@
   }
 
   /**
-   * 建立 PRD 指定的「京阪五日賞楓行」範例測試資料（回傳全新物件避免汙染原始範本）
+   * 建立 PRD 指定的「日本東京跨年」範例測試資料（回傳全新物件避免汙染原始範本）
    */
   function createSampleTrip() {
     return {
       id: SAMPLE_TRIP_ID,
-      name: '京阪五日賞楓行',
-      startDate: '2026-11-20',
-      endDate: '2026-11-24',
+      name: '日本東京跨年',
+      startDate: '2026-12-26',
+      endDate: '2027-01-03',
       baseCurrency: 'JPY',
       exchangeRates: {
         JPY: 1
       },
       members: [
-        { id: 'member-1', name: '尸匕哥', email: '' },
-        { id: 'member-2', name: '阿凱', email: '' },
-        { id: 'member-3', name: '小美', email: '' },
-        { id: 'member-4', name: '婷婷', email: '' }
+        { id: 'member-1', name: '我自己', email: '' },
+        { id: 'member-2', name: 'Weichi', email: 'willy117@gmail.com' },
+        { id: 'member-3', name: '吉伊', email: '' },
+        { id: 'member-4', name: '兔兔', email: '' },
+        { id: 'member-5', name: '小八', email: '' }
       ],
       expenses: [
         {
           id: 'expense-1',
-          date: '2026-11-20',
-          title: '關西機場特急 HARUKA',
-          payerId: 'member-1',
-          amount: 8800,
+          date: '2026-12-26',
+          title: '成田特快車票',
+          payerId: 'member-2',
+          amount: 15700,
           currency: 'JPY',
           exchangeRate: 1,
-          participantIds: ['member-1', 'member-2', 'member-3', 'member-4'],
+          participantIds: ['member-1', 'member-2', 'member-3', 'member-4', 'member-5'],
           isCardPayment: false,
           foreignFeeRate: 1.5,
           cashbackRate: 3.0
         },
         {
           id: 'expense-2',
-          date: '2026-11-21',
-          title: '清水寺和服體驗',
-          payerId: 'member-3',
-          amount: 22000,
+          date: '2026-12-28',
+          title: '敘敘院燒肉',
+          payerId: 'member-4',
+          amount: 35500,
           currency: 'JPY',
           exchangeRate: 1,
-          participantIds: ['member-3', 'member-4'],
+          participantIds: ['member-1', 'member-2', 'member-3', 'member-4', 'member-5'],
           isCardPayment: false,
           foreignFeeRate: 1.5,
           cashbackRate: 3.0
         },
         {
           id: 'expense-3',
-          date: '2026-11-22',
-          title: '錦市場和牛與小吃',
-          payerId: 'member-2',
-          amount: 14600,
+          date: '2026-12-29',
+          title: '富士山娃娃',
+          payerId: 'member-3',
+          amount: 20500,
           currency: 'JPY',
           exchangeRate: 1,
-          participantIds: ['member-1', 'member-2', 'member-3', 'member-4'],
+          participantIds: ['member-1', 'member-4', 'member-3', 'member-5'],
           isCardPayment: false,
           foreignFeeRate: 1.5,
           cashbackRate: 3.0
         },
         {
           id: 'expense-4',
-          date: '2026-11-23',
-          title: '環球影城快速通關',
+          date: '2026-12-31',
+          title: '迪士尼樂園門票',
           payerId: 'member-4',
-          amount: 36000,
+          amount: 39800,
           currency: 'JPY',
           exchangeRate: 1,
-          participantIds: ['member-1', 'member-2', 'member-4'],
+          participantIds: ['member-4', 'member-3', 'member-1', 'member-2'],
           isCardPayment: false,
           foreignFeeRate: 1.5,
           cashbackRate: 3.0
         },
         {
           id: 'expense-5',
-          date: '2026-11-24',
-          title: '機場免稅店伴手禮',
+          date: '2027-01-01',
+          title: '開運御守',
           payerId: 'member-1',
-          amount: 9500,
+          amount: 5000,
           currency: 'JPY',
           exchangeRate: 1,
-          participantIds: ['member-1', 'member-2', 'member-3', 'member-4'],
+          participantIds: ['member-1', 'member-2'],
           isCardPayment: false,
           foreignFeeRate: 1.5,
           cashbackRate: 3.0
