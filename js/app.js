@@ -1,4 +1,4 @@
-/* 旅遊分帳系統：第 1～5 步完整版（登入狀態、旅程與成員、支出與回饋試算、分帳結算與最簡轉帳建議） */
+/* 旅遊分帳系統：Firebase Google 登入 + LocalStorage 儲存（旅程與成員、支出與回饋試算、分帳結算與最簡轉帳建議） */
 (function (global) {
   'use strict';
 
@@ -7,6 +7,8 @@
   var editingTripId = null;
   var editingMemberId = null;
   var editingExpenseId = null;
+  var firebaseBound = false;
+  var isHandlingPopupLogin = false;
   var elements = {};
 
   function cacheElements() {
@@ -20,15 +22,11 @@
 
     // 登入區與主工作區
     elements.loginSection = document.getElementById('loginSection');
-    elements.loginForm = document.getElementById('loginForm');
-    elements.loginEmailInput = document.getElementById('loginEmailInput');
-    elements.loginNameInput = document.getElementById('loginNameInput');
+    elements.loginStatusText = document.getElementById('loginStatusText');
+    elements.googleLoginBtn = document.getElementById('googleLoginBtn');
+    elements.googleLoginBtnText = document.getElementById('googleLoginBtnText');
     elements.loginFormError = document.getElementById('loginFormError');
     elements.appWorkspace = document.getElementById('appWorkspace');
-
-    // 登入與登出
-    elements.loginForm.addEventListener('submit', handleLoginSubmit);
-    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程工具列與按鈕
     elements.loadSampleBtn = document.getElementById('loadSampleBtn');
@@ -37,10 +35,6 @@
     elements.newTripBtn = document.getElementById('newTripBtn');
     elements.editTripBtn = document.getElementById('editTripBtn');
     elements.deleteTripBtn = document.getElementById('deleteTripBtn');
-
-    // 登入與登出
-    elements.loginForm.addEventListener('submit', handleLoginSubmit);
-    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程表單
     elements.tripForm = document.getElementById('tripForm');
@@ -51,10 +45,6 @@
     elements.tripCurrencySelect = document.getElementById('tripCurrencySelect');
     elements.tripFormError = document.getElementById('tripFormError');
     elements.cancelTripFormBtn = document.getElementById('cancelTripFormBtn');
-
-    // 登入與登出
-    elements.loginForm.addEventListener('submit', handleLoginSubmit);
-    elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程摘要與空狀態
     elements.emptyState = document.getElementById('emptyState');
@@ -929,7 +919,19 @@
     if (loggedIn) {
       var displayName = auth.user.name || auth.user.email.split('@')[0] || '旅伴';
       elements.headerUserName.textContent = displayName;
-      elements.headerUserAvatar.textContent = displayName.charAt(0).toUpperCase();
+      elements.headerUserAvatar.textContent = '';
+      if (auth.user.photoURL) {
+        var avatarImg = document.createElement('img');
+        avatarImg.src = auth.user.photoURL;
+        avatarImg.alt = displayName;
+        avatarImg.referrerPolicy = 'no-referrer';
+        avatarImg.addEventListener('error', function () {
+          elements.headerUserAvatar.textContent = displayName.charAt(0).toUpperCase();
+        });
+        elements.headerUserAvatar.appendChild(avatarImg);
+      } else {
+        elements.headerUserAvatar.textContent = displayName.charAt(0).toUpperCase();
+      }
       elements.headerUserRole.textContent =
         auth.user.role === 'authorized' ? '授權帳號・已登入' : '旅程成員・已登入';
     }
@@ -1499,35 +1501,120 @@
     persistState(fresh, '已清除本機儲存的旅程與支出資料。');
   }
 
-  /* ==================== 模擬 Google 登入與登出 ==================== */
+  /* ==================== Firebase Google 登入與登出 ==================== */
 
-  function handleLoginSubmit(event) {
-    event.preventDefault();
+  function setLoginButtonLoading(isLoading) {
+    elements.googleLoginBtn.disabled = Boolean(isLoading);
+    elements.googleLoginBtnText.textContent = isLoading ? '正在登入…' : '使用 Google 帳號登入';
+  }
+
+  function mapFirebaseAuthError(error) {
+    var code = error && error.code ? error.code : '';
+    switch (code) {
+      case 'auth/popup-closed-by-user':
+        return '已取消 Google 登入視窗。';
+      case 'auth/cancelled-popup-request':
+        return '';
+      case 'auth/popup-blocked':
+        return '瀏覽器封鎖了登入彈出視窗，請允許彈出視窗後再試一次。';
+      case 'auth/unauthorized-domain':
+        return '目前網域尚未加入 Firebase Authentication 授權網域，請於 localhost 或 GitHub Pages 網域開啟。';
+      case 'auth/operation-not-allowed':
+        return 'Firebase 專案尚未啟用 Google 登入方式，請至 Firebase Console 開啟。';
+      case 'auth/network-request-failed':
+        return '網路連線失敗，請確認網路狀態後再試一次。';
+      default:
+        return 'Google 登入失敗，請稍後再試。' + (code ? '（' + code + '）' : '');
+    }
+  }
+
+  function applyFirebaseUser(fbUser, showWelcome) {
+    if (!fbUser || !fbUser.email) {
+      var outRes = app.storage.logoutUser(state);
+      state = outRes.state;
+      renderAll();
+      return { ok: false };
+    }
+
+    var loginRes = app.storage.loginUser(
+      state,
+      fbUser.email,
+      fbUser.displayName,
+      fbUser.photoURL,
+      fbUser.uid
+    );
+
+    if (!loginRes.ok) {
+      var deniedMsg = loginRes.error || '此帳號無權限存取旅程資料。';
+      if (app.firebase && typeof app.firebase.signOutGoogle === 'function') {
+        app.firebase.signOutGoogle().catch(function () {});
+      }
+      var clearedRes = app.storage.logoutUser(state);
+      state = clearedRes.state;
+      renderAll();
+      showInlineError(elements.loginFormError, deniedMsg);
+      return { ok: false, error: deniedMsg };
+    }
+
+    state = loginRes.state;
+    showInlineError(elements.loginFormError, '');
+    renderAll();
+    if (showWelcome) {
+      showFeedback('歡迎回來，' + state.auth.user.name + '！已透過 Google 帳號登入。', 'success');
+    }
+    return { ok: true };
+  }
+
+  function bindFirebaseAuth() {
+    if (firebaseBound || !app.firebase) {
+      return;
+    }
+    firebaseBound = true;
+    elements.loginStatusText.textContent = '請點擊下方按鈕以 Google 帳號登入';
+    elements.loginStatusText.hidden = false;
+    setLoginButtonLoading(false);
+
+    app.firebase.onAuthChange(function (fbUser) {
+      if (isHandlingPopupLogin) {
+        return;
+      }
+      applyFirebaseUser(fbUser, false);
+    });
+  }
+
+  function handleGoogleLogin() {
     showInlineError(elements.loginFormError, '');
 
-    var email = elements.loginEmailInput.value.trim();
-    var displayName = elements.loginNameInput.value.trim();
-
-    if (!email) {
-      showInlineError(elements.loginFormError, '請輸入 Google 帳號 Email。');
-      return;
-    }
-    if (!isValidEmailFormat(email)) {
-      showInlineError(elements.loginFormError, 'Email 格式不正確，請重新確認。');
+    if (global.location && global.location.protocol === 'file:') {
+      showInlineError(
+        elements.loginFormError,
+        'Firebase Google 登入無法直接於 file:// 本機檔案執行，請改用 http://localhost 伺服器或 GitHub Pages 網址開啟。'
+      );
       return;
     }
 
-    var result = app.storage.loginUser(state, email, displayName);
-    if (!result.ok) {
-      showInlineError(elements.loginFormError, result.error || '登入失敗，請稍後再試。');
+    if (!app.firebase || typeof app.firebase.signInWithGoogle !== 'function') {
+      showInlineError(elements.loginFormError, 'Firebase 登入服務尚未載入完成，請確認網路連線後再試。');
       return;
     }
 
-    state = result.state;
-    elements.loginEmailInput.value = '';
-    elements.loginNameInput.value = '';
-    renderAll();
-    showFeedback('歡迎回來，' + state.auth.user.name + '！已成功登入旅遊分帳系統。', 'success');
+    isHandlingPopupLogin = true;
+    setLoginButtonLoading(true);
+
+    app.firebase.signInWithGoogle()
+      .then(function (fbUser) {
+        applyFirebaseUser(fbUser, true);
+      })
+      .catch(function (error) {
+        var msg = mapFirebaseAuthError(error);
+        if (msg) {
+          showInlineError(elements.loginFormError, msg);
+        }
+      })
+      .finally(function () {
+        isHandlingPopupLogin = false;
+        setLoginButtonLoading(false);
+      });
   }
 
   function handleLogout() {
@@ -1538,17 +1625,30 @@
     resetMemberForm();
     resetExpenseForm(true);
 
-    var result = app.storage.logoutUser(state);
-    state = result.state;
-    renderAll();
-    showFeedback('已安全登出。', 'success');
+    var finishLocalLogout = function () {
+      var result = app.storage.logoutUser(state);
+      state = result.state;
+      showInlineError(elements.loginFormError, '');
+      renderAll();
+      showFeedback('已安全登出，本機旅程資料已保留。', 'success');
+    };
+
+    if (app.firebase && typeof app.firebase.signOutGoogle === 'function') {
+      app.firebase.signOutGoogle()
+        .then(finishLocalLogout)
+        .catch(function () {
+          finishLocalLogout();
+        });
+    } else {
+      finishLocalLogout();
+    }
   }
 
   /* ==================== 初始化 ==================== */
 
   function bindEvents() {
     // 登入與登出
-    elements.loginForm.addEventListener('submit', handleLoginSubmit);
+    elements.googleLoginBtn.addEventListener('click', handleGoogleLogin);
     elements.logoutBtn.addEventListener('click', handleLogout);
 
     // 旅程
@@ -1601,6 +1701,14 @@
     state = app.storage.loadState();
     renderAll();
     bindEvents();
+
+    if (global.location && global.location.protocol === 'file:') {
+      elements.loginStatusText.textContent = '請於 localhost 伺服器或 GitHub Pages 開啟以使用 Google 登入';
+    } else if (app.firebase && app.firebase.isReady) {
+      bindFirebaseAuth();
+    } else {
+      global.addEventListener('travelsplit:firebase-ready', bindFirebaseAuth, { once: true });
+    }
   }
 
   if (document.readyState === 'loading') {

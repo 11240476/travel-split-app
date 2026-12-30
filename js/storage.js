@@ -202,9 +202,9 @@
   }
 
   /**
-   * 模擬 Google 登入並將登入狀態持久化至 LocalStorage
+   * 將通過驗證的 Google 帳號登入狀態持久化至 LocalStorage
    */
-  function loginUser(state, email, displayName) {
+  function loginUser(state, email, displayName, photoURL, uid) {
     var next = normalizeState(state);
     var normalizedEmail = String(email || '').trim().toLowerCase();
     var access = checkEmailAccess(normalizedEmail, next);
@@ -225,8 +225,10 @@
     next.auth = {
       isLoggedIn: true,
       user: {
+        uid: String(uid || ''),
         name: finalName,
         email: normalizedEmail,
+        photoURL: String(photoURL || ''),
         role: access.role,
         loginAt: new Date().toISOString()
       }

@@ -1,6 +1,6 @@
 # 旅遊分帳系統
 
-一個純 HTML／CSS／JavaScript 開發、可直接部署於 GitHub Pages 的繁體中文旅遊分帳網頁系統。支援旅程與成員管理、多幣別支出記帳與手動匯率換算、信用卡海外回饋試算、自動分帳結算與最簡轉帳建議，以及模擬 Google 登入狀態管理與 LocalStorage 持久化儲存。
+一個純 HTML／CSS／JavaScript 開發、可直接部署於 GitHub Pages 的繁體中文旅遊分帳網頁系統。支援旅程與成員管理、多幣別支出記帳與手動匯率換算、信用卡海外回饋試算、自動分帳結算與最簡轉帳建議，以及 **Firebase Google 帳號登入** 與 LocalStorage 持久化儲存。
 
 ## 功能總覽
 
@@ -16,10 +16,11 @@
    - 自動彙整每位成員的總代墊金額、總應付金額與淨額（應收／應付／已結清）。
    - 顯示平衡檢核徽章（淨額總和精確為 0）。
    - 以貪婪演算法產出最簡轉帳建議清單（最多 N−1 筆，套用後全員歸零），並提供「複製結算文字」按鈕方便貼到群組對帳。
-4. **模擬 Google 登入與本機儲存（4%）**
-   - 免金鑰、開箱即用的純前端模擬 Google 登入／登出狀態管理（不寫死任何密碼或私密金鑰）。
-   - 支援系統授權白名單及旅程成員已綁定的 Email 登入存取，登入介面不顯示真實 Email 範例提示。
-   - 所有旅程、成員、支出、信用卡費率與登入狀態皆持久化保存於瀏覽器 `LocalStorage`；登出不會刪除已儲存的旅程資料。
+4. **Firebase Google 登入與本機儲存（4%）**
+   - 已升級為真正的 **Firebase Authentication（Google 登入）**，透過官方 CDN ESM module（`firebase-app.js`、`firebase-auth.js`，未載入 analytics）直接載入，維持純 HTML／CSS／JS、不需要打包工具。
+   - 使用 `GoogleAuthProvider` + `signInWithPopup` 進行 Google 帳號驗證登入，並透過 `signOut` 登出與 `onAuthStateChanged` 同步登入狀態。
+   - 保留系統授權白名單及旅程成員已綁定 Email 的存取權限檢核（登入介面不顯示任何真實 Email 提示）；未授權帳號會自動登出並提示錯誤訊息。
+   - 所有旅程、成員、支出與信用卡費率皆持久化保存於瀏覽器 `LocalStorage`；登出不會刪除已儲存的旅程資料。
 5. **信用卡海外回饋試算（4%）**
    - 可設定單一組海外刷卡手續費率（預設 `1.5%`）與現金回饋率（預設 `3%`）。
    - 勾選「使用海外信用卡支付」時，即時試算「海外手續費」、「預期現金回饋」與「實際淨支出」。
@@ -27,11 +28,20 @@
 
 ## 本機開啟方式
 
-- **方式一（最簡單）**：直接用瀏覽器雙擊開啟 [index.html](index.html) 即可完整使用（未使用 ES Module，無 `file://` CORS 限制）。
-- **方式二（簡易伺服器）**：在專案目錄執行任一靜態伺服器，例如：
-  ```bash
-  npx serve .
-  ```
+由於已整合 Firebase Google 登入（使用 ESM module 與 `signInWithPopup`），請透過本機 HTTP 伺服器開啟測試（不建議直接雙擊 `file://` 開啟）：
+
+```bash
+npx serve .
+```
+
+或使用 VS Code Live Server 套件開啟 [index.html](index.html)（預設使用 `http://localhost` 網域即可進行 Google 登入）。
+
+## Firebase Console 設定提醒
+
+1. 至 **Authentication → Sign-in method** 確認已啟用 **Google** 登入方式。
+2. 至 **Authentication → Settings → Authorized domains** 確認已加入：
+   - `localhost`（本機測試用，預設已包含）
+   - `11240476.github.io`（GitHub Pages 線上驗收用）
 
 ## GitHub Pages 部署步驟
 
@@ -71,6 +81,7 @@ travel-split-app/
 │   ├── data.js         # 幣別設定、千分位格式化與範例測試資料
 │   ├── storage.js      # LocalStorage 儲存、白名單檢核與登入狀態管理
 │   ├── calc.js         # 多幣別換算、分攤計算、刷卡回饋與結算轉帳演算法
+│   ├── firebase.js     # Firebase App 與 Google Authentication 初始化（CDN ESM）
 │   └── app.js          # 畫面渲染、表單驗證與互動邏輯
 ├── index.html          # 主頁面結構
 ├── styles.css          # 淺色卡片風格與 RWD 響應式樣式

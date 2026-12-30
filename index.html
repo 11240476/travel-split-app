@@ -31,31 +31,32 @@
     <!-- 全域提示訊息 -->
     <div id="feedbackBanner" class="feedback-banner" role="status" aria-live="polite" hidden></div>
 
-    <!-- 模擬 Google 登入卡片（未登入時顯示） -->
+    <!-- Firebase Google 登入卡片（未登入時顯示） -->
     <section id="loginSection" class="card login-card" aria-labelledby="loginSectionTitle">
       <div class="login-brand">
         <div class="login-icon" aria-hidden="true">G</div>
         <div>
           <h2 id="loginSectionTitle" class="card-title">登入旅遊分帳系統</h2>
-          <p class="card-desc">請輸入已授權的 Google 帳號 Email 以存取與操作旅程資料。</p>
+          <p class="card-desc">使用 Google 帳號登入以存取與操作您的旅程分帳資料。</p>
         </div>
       </div>
 
-      <form id="loginForm" class="login-form" novalidate>
-        <div class="field">
-          <label for="loginEmailInput" class="field-label">Google 帳號 Email <span class="required">*</span></label>
-          <input id="loginEmailInput" type="email" class="input-control" placeholder="user@example.com" autocomplete="email" maxlength="120" required />
-        </div>
-        <div class="field">
-          <label for="loginNameInput" class="field-label">顯示名稱（選填）</label>
-          <input id="loginNameInput" type="text" class="input-control" placeholder="例如：旅伴小陳" maxlength="30" />
-        </div>
+      <div class="login-form">
+        <p id="loginStatusText" class="login-status-text">正在連線登入服務…</p>
         <p id="loginFormError" class="form-error" hidden></p>
-        <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-block">使用 Google 模擬登入</button>
-      </form>
+        <button id="googleLoginBtn" type="button" class="btn btn-google btn-block">
+          <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.29 14.3a7.21 7.21 0 0 1 0-4.6V6.6H1.28a12 12 0 0 0 0 10.8l4.01-3.1z"/>
+            <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.6l4.01 3.1C6.23 6.86 8.88 4.75 12 4.75z"/>
+          </svg>
+          <span id="googleLoginBtnText">使用 Google 帳號登入</span>
+        </button>
+      </div>
 
       <p class="login-note">
-        ※ 本系統採用純前端模擬登入與 LocalStorage 本機儲存（免金鑰、可離線執行，登出不會刪除已儲存的旅程資料）。已綁定於任一旅程成員名單的 Email 亦可登入存取。
+        ※ 本系統使用 Firebase Google 帳號驗證登入，並將旅程與支出資料儲存於本機瀏覽器 LocalStorage（登出不會刪除已儲存的旅程資料）。僅限授權白名單或已綁定於旅程成員名單的 Google 帳號存取。
       </p>
     </section>
 
@@ -424,6 +425,7 @@
   <script src="js/data.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/calc.js"></script>
+  <script type="module" src="js/firebase.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
