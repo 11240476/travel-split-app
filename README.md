@@ -19,8 +19,7 @@
 4. **Firebase Google 登入與本機儲存（4%）**
    - 已升級為真正的 **Firebase Authentication（Google 登入）**，透過官方 CDN ESM module（`firebase-app.js`、`firebase-auth.js`，未載入 analytics）直接載入，維持純 HTML／CSS／JS、不需要打包工具。
    - 使用 `GoogleAuthProvider` + `signInWithPopup` 進行 Google 帳號驗證登入，並透過 `signOut` 登出與 `onAuthStateChanged` 同步登入狀態。
-   - 保留系統授權白名單及旅程成員已綁定 Email 的存取權限檢核（登入介面不顯示任何真實 Email 提示）；未授權帳號會自動登出並提示錯誤訊息。
-   - 所有旅程、成員、支出與信用卡費率皆持久化保存於瀏覽器 `LocalStorage`；登出不會刪除已儲存的旅程資料。
+   - 支援任何 Google 帳號登入使用，所有旅程、成員、支出與信用卡費率皆持久化保存於各自瀏覽器 `LocalStorage`；登出不會刪除已儲存的旅程資料。
 5. **信用卡海外回饋試算（4%）**
    - 可設定單一組海外刷卡手續費率（預設 `1.5%`）與現金回饋率（預設 `3%`）。
    - 勾選「使用海外信用卡支付」時，即時試算「海外手續費」、「預期現金回饋」與「實際淨支出」。
@@ -79,7 +78,7 @@ travel-split-app/
 │   └── PRD.md          # 產品需求文件
 ├── js/
 │   ├── data.js         # 幣別設定、千分位格式化與範例測試資料
-│   ├── storage.js      # LocalStorage 儲存、白名單檢核與登入狀態管理
+│   ├── storage.js      # LocalStorage 儲存與登入狀態管理
 │   ├── calc.js         # 多幣別換算、分攤計算、刷卡回饋與結算轉帳演算法
 │   ├── firebase.js     # Firebase App 與 Google Authentication 初始化（CDN ESM）
 │   └── app.js          # 畫面渲染、表單驗證與互動邏輯

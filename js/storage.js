@@ -1,12 +1,9 @@
-/* 旅遊分帳系統：本機 LocalStorage 儲存與授權白名單層 */
+/* 旅遊分帳系統：本機 LocalStorage 儲存與登入狀態層 */
 (function (global) {
   'use strict';
 
   var app = (global.TravelSplit = global.TravelSplit || {});
   var STORAGE_KEY = 'travel_split_app_state_v1';
-
-  // 允許登入存取的白名單（不會直接顯示在前端介面上）
-  var ALLOWED_EMAILS = ['willy117@gmail.com'];
 
   /**
    * 檢查瀏覽器是否可使用 LocalStorage
@@ -161,59 +158,17 @@
   }
 
   /**
-   * 檢查輸入的 Email 是否在允許存取的白名單內
-   */
-  function isEmailAllowed(email) {
-    if (typeof email !== 'string') {
-      return false;
-    }
-    var normalized = email.trim().toLowerCase();
-    return ALLOWED_EMAILS.indexOf(normalized) !== -1;
-  }
-
-  /**
-   * 檢查 Email 是否具備存取權限（系統授權白名單，或任一已建立旅程成員的綁定 Email）
-   */
-  function checkEmailAccess(email, state) {
-    if (typeof email !== 'string') {
-      return { allowed: false, role: null };
-    }
-    var normalized = email.trim().toLowerCase();
-    if (!normalized) {
-      return { allowed: false, role: null };
-    }
-    if (isEmailAllowed(normalized)) {
-      return { allowed: true, role: 'authorized' };
-    }
-
-    var trips = state && Array.isArray(state.trips) ? state.trips : [];
-    var isTripMember = trips.some(function (trip) {
-      var members = trip && Array.isArray(trip.members) ? trip.members : [];
-      return members.some(function (member) {
-        return member && typeof member.email === 'string' &&
-          member.email.trim().toLowerCase() === normalized;
-      });
-    });
-
-    if (isTripMember) {
-      return { allowed: true, role: 'member' };
-    }
-    return { allowed: false, role: null };
-  }
-
-  /**
-   * 將通過驗證的 Google 帳號登入狀態持久化至 LocalStorage
+   * 將已通過 Firebase Google 驗證的使用者登入狀態持久化至 LocalStorage（開放任何 Google 帳號登入）
    */
   function loginUser(state, email, displayName, photoURL, uid) {
     var next = normalizeState(state);
     var normalizedEmail = String(email || '').trim().toLowerCase();
-    var access = checkEmailAccess(normalizedEmail, next);
 
-    if (!access.allowed) {
+    if (!normalizedEmail) {
       return {
         ok: false,
         state: next,
-        error: '此 Email 尚未在授權白名單或任何旅程成員名單中，無法存取旅程資料。'
+        error: '無法取得 Google 帳號 Email，請重新登入。'
       };
     }
 
@@ -229,7 +184,7 @@
         name: finalName,
         email: normalizedEmail,
         photoURL: String(photoURL || ''),
-        role: access.role,
+        role: 'user',
         loginAt: new Date().toISOString()
       }
     };
@@ -257,8 +212,6 @@
     getActiveTrip: getActiveTrip,
     loadSampleTrip: loadSampleTrip,
     clearState: clearState,
-    isEmailAllowed: isEmailAllowed,
-    checkEmailAccess: checkEmailAccess,
     loginUser: loginUser,
     logoutUser: logoutUser
   };

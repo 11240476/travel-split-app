@@ -932,8 +932,7 @@
       } else {
         elements.headerUserAvatar.textContent = displayName.charAt(0).toUpperCase();
       }
-      elements.headerUserRole.textContent =
-        auth.user.role === 'authorized' ? '授權帳號・已登入' : '旅程成員・已登入';
+      elements.headerUserRole.textContent = 'Google 帳號・已登入';
     }
 
     return loggedIn;
@@ -1545,15 +1544,8 @@
     );
 
     if (!loginRes.ok) {
-      var deniedMsg = loginRes.error || '此帳號無權限存取旅程資料。';
-      if (app.firebase && typeof app.firebase.signOutGoogle === 'function') {
-        app.firebase.signOutGoogle().catch(function () {});
-      }
-      var clearedRes = app.storage.logoutUser(state);
-      state = clearedRes.state;
-      renderAll();
-      showInlineError(elements.loginFormError, deniedMsg);
-      return { ok: false, error: deniedMsg };
+      showInlineError(elements.loginFormError, loginRes.error || '登入狀態保存失敗，請再試一次。');
+      return { ok: false, error: loginRes.error };
     }
 
     state = loginRes.state;
